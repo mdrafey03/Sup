@@ -57,11 +57,14 @@ function Message({ title, body, retry }: { title: string; body: string; retry?: 
 }
 
 /**
- * SHA-256 of the one email allowed in, lower-cased. Stored as a hash so the address itself
- * is not published in this public repository. The Clerk allowlist is the server-side lock;
+ * SHA-256 of the owner's emails allowed in, lower-cased. Stored as hashes so the addresses
+ * are not published in this public repository. The Clerk allowlist is the server-side lock;
  * this check makes sure any other account that does sign in sees nothing.
  */
-const OWNER_EMAIL_SHA256 = '4d75e08d2531e2b0d8c767b8f1386743288fd1b66431884c5006121baa3963b9'
+const OWNER_EMAIL_SHA256 = [
+  '4d75e08d2531e2b0d8c767b8f1386743288fd1b66431884c5006121baa3963b9',
+  '23f1f0e9aa3ec4c53a6fd664b160ae23ef214d0bf9cbdeecbe2861f8f6a27777',
+]
 
 async function sha256Hex(text: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
@@ -82,7 +85,7 @@ function OwnerOnly({ children }: { children: ReactNode }) {
     // always report a "verified" status on the client).
     const emails = user.emailAddresses.map((e) => e.emailAddress.trim().toLowerCase())
     void Promise.all(emails.map(sha256Hex)).then((hashes) => {
-      if (!cancelled) setAllowed(hashes.includes(OWNER_EMAIL_SHA256))
+      if (!cancelled) setAllowed(hashes.some((h) => OWNER_EMAIL_SHA256.includes(h)))
     })
     return () => {
       cancelled = true
