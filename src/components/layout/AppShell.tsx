@@ -154,7 +154,6 @@ function Sidebar() {
             <div className="text-[11px] leading-tight text-muted-foreground">Built for the runway</div>
           </div>
           <ThemeToggle />
-          <UserButton />
         </div>
       </div>
     </aside>
@@ -290,7 +289,8 @@ export function AppShell() {
             <div className="flex items-center gap-1">
               <SaveStatus />
               <ThemeToggle className="lg:hidden" />
-              <span className="flex lg:hidden">
+              {/* Account menu (sign out) in the top bar on every screen size. */}
+              <span className="flex pl-1">
                 <UserButton />
               </span>
             </div>
