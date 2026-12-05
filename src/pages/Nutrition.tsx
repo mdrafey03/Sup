@@ -252,7 +252,7 @@ function SupplementGrid({
       <div className="glass overflow-x-auto rounded-2xl">
         <table className="w-full border-separate border-spacing-0 text-sm">
           <caption className="sr-only">
-            Supplement doses for {DAY_LONG[day - 1]} by breakfast, lunch and dinner
+            Supplement doses for {DAY_LONG[day - 1]} by pre-breakfast, breakfast, lunch and dinner
           </caption>
           <thead>
             <tr>

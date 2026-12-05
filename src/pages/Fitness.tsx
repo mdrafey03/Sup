@@ -1,77 +1,325 @@
-import { Plus, X } from 'lucide-react'
+import { Dumbbell, Footprints, Link2, Plus, X } from 'lucide-react'
 import { DailyBarChart } from '@/components/charts/charts'
 import { DayTabs, useDaySelection } from '@/components/shared/DayTabs'
 import { CellInput, Field } from '@/components/shared/fields'
 import { EmptyState, PageHeader, Panel, SectionHeading, StatTile } from '@/components/shared/page'
 import { Button } from '@/components/ui/button'
 import { DAY_LONG, DAY_SHORT, dateOfDay, formatDayMonth } from '@/lib/dates'
-import { blankCardio, blankExercise } from '@/lib/factory'
-import { dayBurn, daySteps, formatNumber, hasActivity, num, trainingDays, weekBurn, weekSteps } from '@/lib/metrics'
-import type { CardioEntry, DayIndex, Exercise, FitnessDay, WeekKey } from '@/lib/types'
-import { DAY_INDEXES } from '@/lib/types'
+import { blankCardio } from '@/lib/factory'
+import {
+  dayBurn,
+  dayCardioMinutes,
+  dayExercises,
+  daySteps,
+  formatNumber,
+  hasActivity,
+  trainingDays,
+  weekBurn,
+  weekSteps,
+} from '@/lib/metrics'
+import {
+  addExercise,
+  addRound,
+  addSet,
+  addSuperset,
+  addToSuperset,
+  removeExercise,
+  removeRound,
+  removeSet,
+  removeSuperset,
+  sessionBlocks,
+  setKind,
+} from '@/lib/session'
+import type { CardioEntry, DayIndex, Exercise, ExerciseKind, SetEntry, WeekKey } from '@/lib/types'
+import { DAY_INDEXES, SUPERSET_MAX } from '@/lib/types'
+import { cn } from '@/lib/utils'
 import { fitnessDraft, mutate, mutateWithUndo, useSelectedWeek, useWeekData } from '@/store/hub'
 
-function ExerciseCard({ exercise, index, week, day }: { exercise: Exercise; index: number; week: WeekKey; day: DayIndex }) {
-  const name = exercise.name.trim() || `Exercise ${index + 1}`
+type Session = { week: WeekKey; day: DayIndex }
 
-  const edit = (recipe: (target: Exercise) => void) =>
-    mutate((m) => {
-      const target = fitnessDraft(m, week, day).strength.find((x) => x.id === exercise.id)
-      if (target) recipe(target)
+/** Runs a change against this day's strength list. */
+const editSession = ({ week, day }: Session, recipe: (list: Exercise[]) => void) =>
+  mutate((m) => recipe(fitnessDraft(m, week, day).strength))
+
+const editSessionWithUndo = ({ week, day }: Session, message: string, recipe: (list: Exercise[]) => void) =>
+  mutateWithUndo(message, (m) => recipe(fitnessDraft(m, week, day).strength))
+
+const exerciseName = (exercise: Exercise, fallback: string) => exercise.name.trim() || fallback
+
+/** Strength or cardio, per exercise. */
+function KindSwitch({ kind, name, onChange }: { kind: ExerciseKind; name: string; onChange: (kind: ExerciseKind) => void }) {
+  const options = [
+    { value: 'strength', label: 'Strength', Icon: Dumbbell },
+    { value: 'cardio', label: 'Cardio', Icon: Footprints },
+  ] as const
+  return (
+    <div role="group" aria-label={`Type of ${name}`} className="flex shrink-0 rounded-lg bg-muted p-0.5">
+      {options.map(({ value, label, Icon }) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={kind === value}
+          title={label}
+          onClick={() => onChange(value)}
+          className={cn(
+            'flex min-h-9 cursor-pointer items-center gap-1 rounded-md px-2 text-xs font-semibold transition-colors md:min-h-8',
+            kind === value
+              ? 'bg-brand-gradient text-primary-foreground shadow-sm'
+              : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          <Icon className="size-3.5" aria-hidden />
+          <span className="hidden sm:inline">{label}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** The two boxes of one set: kg and reps, or km and minutes for cardio. */
+function SetInputs({
+  set,
+  kind,
+  label,
+  onChange,
+}: {
+  set: SetEntry
+  kind: ExerciseKind
+  label: string
+  onChange: (key: keyof SetEntry, value: string) => void
+}) {
+  const fields =
+    kind === 'cardio'
+      ? ([
+          ['d', 'km', 'distance in km'],
+          ['t', 'min', 'time in minutes'],
+        ] as const)
+      : ([
+          ['w', 'kg', 'weight in kg'],
+          ['r', 'reps', 'reps'],
+        ] as const)
+  return (
+    <div className="grid grid-cols-2 gap-1.5">
+      {fields.map(([key, unit, spoken]) => (
+        // The unit stays visible inside the box once a number is typed.
+        <div key={key} className="relative min-w-0">
+          <CellInput
+            numeric
+            label={`${label} ${spoken}`}
+            value={set[key] ?? ''}
+            onChange={(v) => onChange(key, v)}
+            className="pr-8 pl-2 text-center"
+          />
+          <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-[10px] font-semibold text-muted-foreground">
+            {unit}
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function ExerciseHeader({
+  exercise,
+  tag,
+  fallback,
+  session,
+  removeLabel,
+}: {
+  exercise: Exercise
+  tag: string
+  fallback: string
+  session: Session
+  removeLabel?: string
+}) {
+  const name = exerciseName(exercise, fallback)
+  return (
+    <div className="flex items-center gap-2">
+      <span className="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full bg-brand-gradient px-1.5 font-display text-xs font-black text-primary-foreground tabular-nums">
+        {tag}
+      </span>
+      <CellInput
+        label={`${fallback} name`}
+        placeholder={exercise.kind === 'cardio' ? 'Running / Rowing / Cycling' : 'Exercise name'}
+        value={exercise.name}
+        onChange={(v) =>
+          editSession(session, (list) => {
+            const target = list.find((x) => x.id === exercise.id)
+            if (target) target.name = v
+          })
+        }
+        className="min-w-0 flex-1 font-semibold"
+      />
+      <KindSwitch
+        kind={exercise.kind ?? 'strength'}
+        name={name}
+        onChange={(kind) => editSession(session, (list) => setKind(list, exercise.id, kind))}
+      />
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={removeLabel ?? `Remove ${name}`}
+        onClick={() => editSessionWithUndo(session, `${name} removed`, (list) => removeExercise(list, exercise.id))}
+      >
+        <X aria-hidden />
+      </Button>
+    </div>
+  )
+}
+
+/** A normal exercise: as many sets as needed, each with its own remove button. */
+function ExerciseCard({ exercise, number, session }: { exercise: Exercise; number: number; session: Session }) {
+  const fallback = `Exercise ${number}`
+  const name = exerciseName(exercise, fallback)
+  const kind = exercise.kind ?? 'strength'
+  const setValue = (index: number, key: keyof SetEntry, value: string) =>
+    editSession(session, (list) => {
+      const target = list.find((x) => x.id === exercise.id)
+      if (target?.sets[index]) target.sets[index][key] = value
     })
 
   return (
     <Panel>
-      <div className="flex items-center gap-2">
-        <span className="w-6 shrink-0 text-center font-display text-lg font-semibold text-muted-foreground tabular-nums">
-          {index + 1}
-        </span>
-        <CellInput
-          label={`Exercise ${index + 1} name`}
-          placeholder="Exercise name"
-          value={exercise.name}
-          onChange={(v) => edit((x) => void (x.name = v))}
-          className="font-semibold"
-        />
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={`Remove ${name}`}
-          onClick={() =>
-            mutateWithUndo(`${name} removed`, (m) => {
-              const list = fitnessDraft(m, week, day).strength
-              list.splice(list.findIndex((x) => x.id === exercise.id), 1)
-            })
-          }
-        >
-          <X aria-hidden />
-        </Button>
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <ExerciseHeader exercise={exercise} tag={String(number)} fallback={fallback} session={session} />
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
         {exercise.sets.map((set, s) => (
-          <fieldset key={s} className="min-w-0 rounded-lg border border-border p-2">
-            <legend className="px-1 text-xs text-muted-foreground">Set {s + 1}</legend>
-            <div className="grid grid-cols-2 gap-1.5">
-              <CellInput
-                numeric
-                label={`${name} set ${s + 1} weight in kg`}
-                placeholder="kg"
-                value={set.w}
-                onChange={(v) => edit((x) => void (x.sets[s].w = v))}
-                className="px-1.5 text-center"
-              />
-              <CellInput
-                numeric
-                label={`${name} set ${s + 1} reps`}
-                placeholder="reps"
-                value={set.r}
-                onChange={(v) => edit((x) => void (x.sets[s].r = v))}
-                className="px-1.5 text-center"
-              />
-            </div>
+          <fieldset key={s} className="relative min-w-0 rounded-xl border border-border bg-field/40 p-2">
+            <legend className="flex items-center gap-1 px-1 text-xs font-medium text-muted-foreground">
+              Set {s + 1}
+            </legend>
+            {exercise.sets.length > 1 && (
+              <button
+                type="button"
+                aria-label={`Remove set ${s + 1} of ${name}`}
+                onClick={() => editSession(session, (list) => removeSet(list, exercise.id, s))}
+                className="absolute -top-2.5 right-1.5 flex size-6 cursor-pointer items-center justify-center rounded-full bg-card-solid text-muted-foreground ring-1 ring-border hover:text-destructive"
+              >
+                <X className="size-3" aria-hidden />
+              </button>
+            )}
+            <SetInputs set={set} kind={kind} label={`${name} set ${s + 1}`} onChange={(key, v) => setValue(s, key, v)} />
           </fieldset>
         ))}
+        <button
+          type="button"
+          onClick={() => editSession(session, (list) => addSet(list, exercise.id))}
+          className="flex min-h-[4.75rem] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-primary/40 text-xs font-semibold text-primary transition-colors hover:bg-accent"
+        >
+          <Plus className="size-4" aria-hidden />
+          Add set
+        </button>
       </div>
+    </Panel>
+  )
+}
+
+/** Two to four exercises done back to back. Each round holds one set of every exercise. */
+function SupersetCard({
+  exercises,
+  group,
+  number,
+  session,
+}: {
+  exercises: Exercise[]
+  group: string
+  number: number
+  session: Session
+}) {
+  const rounds = Math.max(...exercises.map((x) => x.sets.length))
+  const letter = (i: number) => String.fromCharCode(97 + i)
+  const fallback = (i: number) => `Exercise ${number}${letter(i)}`
+  const setValue = (id: string, index: number, key: keyof SetEntry, value: string) =>
+    editSession(session, (list) => {
+      const target = list.find((x) => x.id === id)
+      if (!target) return
+      while (target.sets.length <= index) target.sets.push({ w: '', r: '' })
+      target.sets[index][key] = value
+    })
+  const label = exercises.map((x, i) => exerciseName(x, fallback(i))).join(' + ')
+
+  return (
+    <Panel className="relative overflow-hidden border-primary/30 pl-5 md:pl-6">
+      <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-brand-gradient" />
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-xs font-bold tracking-wide text-primary uppercase">
+          <Link2 className="size-3.5" aria-hidden />
+          Superset · {exercises.length} exercises
+        </p>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => editSessionWithUndo(session, 'Superset removed', (list) => removeSuperset(list, group))}
+        >
+          <X aria-hidden />
+          Remove superset
+        </Button>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        {exercises.map((exercise, i) => (
+          <ExerciseHeader
+            key={exercise.id}
+            exercise={exercise}
+            tag={`${number}${letter(i)}`}
+            fallback={fallback(i)}
+            session={session}
+            removeLabel={`Remove ${exerciseName(exercise, fallback(i))} from the superset`}
+          />
+        ))}
+      </div>
+      {exercises.length < SUPERSET_MAX && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mt-2 text-primary"
+          onClick={() => editSession(session, (list) => addToSuperset(list, group))}
+        >
+          <Plus aria-hidden />
+          Link another exercise
+        </Button>
+      )}
+
+      <ol className="mt-3 flex flex-col gap-2">
+        {Array.from({ length: rounds }, (_, r) => (
+          <li key={r} className="rounded-xl border border-border bg-field/40 p-2">
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="px-1 text-xs font-bold text-muted-foreground">Round {r + 1}</span>
+              {rounds > 1 && (
+                <button
+                  type="button"
+                  aria-label={`Remove round ${r + 1} of ${label}`}
+                  onClick={() => editSession(session, (list) => removeRound(list, group, r))}
+                  className="flex size-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:text-destructive"
+                >
+                  <X className="size-3.5" aria-hidden />
+                </button>
+              )}
+            </div>
+            <div className={cn('grid gap-2', exercises.length > 2 ? 'sm:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-2')}>
+              {exercises.map((exercise, i) => {
+                const name = exerciseName(exercise, fallback(i))
+                return (
+                  <div key={exercise.id} className="min-w-0">
+                    <div className="mb-1 truncate px-1 text-[11px] font-semibold">
+                      <span className="text-primary">{`${number}${letter(i)}`}</span> {name}
+                    </div>
+                    <SetInputs
+                      set={exercise.sets[r] ?? { w: '', r: '' }}
+                      kind={exercise.kind ?? 'strength'}
+                      label={`${name} round ${r + 1}`}
+                      onChange={(key, v) => setValue(exercise.id, r, key, v)}
+                    />
+                  </div>
+                )
+              })}
+            </div>
+          </li>
+        ))}
+      </ol>
+      <Button variant="outline" size="sm" className="mt-3" onClick={() => editSession(session, (list) => addRound(list, group))}>
+        <Plus aria-hidden />
+        Add round
+      </Button>
     </Panel>
   )
 }
@@ -140,25 +388,20 @@ export function FitnessPage() {
   const data = useWeekData()
   const [day, setDay] = useDaySelection(week)
   const fitness = data.fitness[day]
+  const session: Session = { week, day }
+  const blocks = sessionBlocks(fitness?.strength ?? [])
 
   const setField = (key: 'type' | 'burn' | 'steps' | 'notes', value: string) =>
     mutate((m) => {
       fitnessDraft(m, week, day)[key] = value
     })
 
-  const addTo = (list: 'strength' | 'cardio') =>
-    mutate((m) => {
-      const draft: FitnessDay = fitnessDraft(m, week, day)
-      if (list === 'strength') draft.strength.push(blankExercise())
-      else draft.cardio.push(blankCardio())
-    })
-
   const chartData = DAY_INDEXES.map((d) => {
     const f = data.fitness[d]
     return {
       label: DAY_SHORT[d - 1],
-      exercises: f?.strength.filter((x) => x.name.trim()).length ?? 0,
-      cardio: f?.cardio.reduce((sum, x) => sum + (num(x.duration) ?? 0), 0) ?? 0,
+      exercises: dayExercises(f),
+      cardio: dayCardioMinutes(f),
       burn: dayBurn(f),
       steps: daySteps(f),
     }
@@ -169,7 +412,7 @@ export function FitnessPage() {
       <PageHeader
         eyebrow="Fitness workout"
         title="Strength + endurance"
-        description="Log every exercise with up to six sets of weight and reps, plus any cardio."
+        description="Log every exercise with as many sets as you do. Link exercises into a superset, or add a run right inside the session."
       />
 
       <DayTabs
@@ -205,21 +448,40 @@ export function FitnessPage() {
       </Panel>
 
       <section className="mt-8">
-        <SectionHeading title="Strength session" />
-        {fitness?.strength.length ? (
+        <SectionHeading
+          title="Strength session"
+          description="Switch any exercise to Cardio to log km and minutes, for example a run between sets."
+        />
+        {blocks.length ? (
           <div className="flex flex-col gap-3">
-            {fitness.strength.map((exercise, i) => (
-              <ExerciseCard key={exercise.id} exercise={exercise} index={i} week={week} day={day} />
-            ))}
+            {blocks.map((block) =>
+              block.type === 'single' ? (
+                <ExerciseCard key={block.exercise.id} exercise={block.exercise} number={block.number} session={session} />
+              ) : (
+                <SupersetCard
+                  key={block.group}
+                  exercises={block.exercises}
+                  group={block.group}
+                  number={block.number}
+                  session={session}
+                />
+              ),
+            )}
           </div>
         ) : (
-          <EmptyState title="No exercises logged" description="Add your first exercise for this day." />
+          <EmptyState title="No exercises logged" description="Add an exercise, or link two or three into a superset." />
         )}
         {/* Below the list, so the next exercise can be added right after filling one in. */}
-        <Button className="mt-3" onClick={() => addTo('strength')}>
-          <Plus aria-hidden />
-          Add exercise
-        </Button>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button onClick={() => editSession(session, addExercise)}>
+            <Plus aria-hidden />
+            Add exercise
+          </Button>
+          <Button variant="outline" onClick={() => editSession(session, addSuperset)}>
+            <Link2 aria-hidden />
+            Add superset
+          </Button>
+        </div>
       </section>
 
       <section className="mt-8">
@@ -242,7 +504,11 @@ export function FitnessPage() {
         ) : (
           <EmptyState title="No cardio logged" description="Add a run, ride or row." />
         )}
-        <Button variant="outline" className="mt-3" onClick={() => addTo('cardio')}>
+        <Button
+          variant="outline"
+          className="mt-3"
+          onClick={() => mutate((m) => void fitnessDraft(m, week, day).cardio.push(blankCardio()))}
+        >
           <Plus aria-hidden />
           Add cardio
         </Button>
@@ -253,7 +519,7 @@ export function FitnessPage() {
         <div className="grid gap-3 lg:grid-cols-2">
           <DailyBarChart title="Calories burned" subtitle="Daily, kcal" unit="kcal" data={chartData} series={[{ key: 'burn', name: 'Calories burned' }]} />
           <DailyBarChart title="Steps" subtitle="Daily total" data={chartData} series={[{ key: 'steps', name: 'Steps' }]} />
-          <DailyBarChart title="Cardio minutes" subtitle="Daily total" unit="min" data={chartData} series={[{ key: 'cardio', name: 'Cardio' }]} />
+          <DailyBarChart title="Cardio minutes" subtitle="Daily total, including cardio inside the strength session" unit="min" data={chartData} series={[{ key: 'cardio', name: 'Cardio' }]} />
           <DailyBarChart title="Strength exercises" subtitle="Named exercises per day" data={chartData} series={[{ key: 'exercises', name: 'Exercises' }]} />
         </div>
       </section>

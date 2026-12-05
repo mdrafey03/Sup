@@ -25,7 +25,7 @@ import type {
   WeekData,
   WeekKey,
 } from './types'
-import { BODY_SLOTS, CONTENT_SLOTS, DAY_INDEXES, FACE_SLOTS, MEALS, PHYSIQUE_FIELDS, SETS_PER_EXERCISE, TEST_PHOTO_SLOTS } from './types'
+import { BODY_SLOTS, DAY_INDEXES, FACE_SLOTS, LEGACY_CONTENT_SLOTS, LEGACY_SETS, MEALS, PHYSIQUE_FIELDS, TEST_PHOTO_SLOTS } from './types'
 
 /* The v14 single-file tracker: loosely-typed JSON living in localStorage. */
 type Loose = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -80,9 +80,9 @@ function migrateFitnessDay(raw: Loose) {
   day.steps = str(raw.steps)
   day.notes = str(raw.notes)
   day.strength = (Array.isArray(raw.strength) ? raw.strength : []).map((row: Loose) => {
-    const exercise = blankExercise()
+    const exercise = blankExercise({ sets: LEGACY_SETS })
     exercise.name = str(row.name)
-    for (let s = 1; s <= SETS_PER_EXERCISE; s++) {
+    for (let s = 1; s <= LEGACY_SETS; s++) {
       exercise.sets[s - 1] = { w: str(row.sets?.[s]?.w), r: str(row.sets?.[s]?.r) }
     }
     return exercise
@@ -148,7 +148,7 @@ function migrateWeek(raw: Loose, photos: Photos): WeekData {
     const ref = photos.add(raw.photos?.[id], `${label}.jpg`)
     if (ref) week.photos[id as BodySlot] = ref
   }
-  for (const { id, label } of CONTENT_SLOTS) {
+  for (const { id, label } of LEGACY_CONTENT_SLOTS) {
     const ref = photos.add(raw.content?.[id], `${label}.jpg`)
     const caption = str(raw.content?.[`${id}_cap`])
     if (ref || caption) week.content[id as ContentSlotId] = { photo: ref, caption }

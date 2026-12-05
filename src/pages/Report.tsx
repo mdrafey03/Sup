@@ -1,102 +1,160 @@
-import { Printer, RotateCcw, Stamp } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { ChevronLeft, ChevronRight, Printer, RotateCcw, Stamp } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { DailyBarChart, LineTrendChart } from '@/components/charts/charts'
 import { markUrl, wordmarkUrl } from '@/components/brand/Logo'
 import { PageHeader } from '@/components/shared/page'
+import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
-import { DAY_LONG, DAY_SHORT, addDays, fromDateKey, isoWeekNumber, monthKeyOfWeek, monthLabel, toDateKey, weekRangeLabel } from '@/lib/dates'
-import { prChange } from '@/lib/fitness-test'
-import { resolveGoals, type ResolvedGoal } from '@/lib/goals'
 import {
-  dayBurn,
+  DAY_LONG,
+  DAY_SHORT,
+  datesInMonth,
+  datesInWeek,
+  fromDateKey,
+  isoWeekNumber,
+  monthKeyOfWeek,
+  monthLabel,
+  shiftMonth,
+  weekRangeLabel,
+} from '@/lib/dates'
+import { prChange } from '@/lib/fitness-test'
+import {
+  dayCardioMinutes,
+  dayDistance,
+  dayExercises,
   dayMacros,
-  daySteps,
+  daySupersets,
+  dayWorkingSets,
   formatNumber,
   num,
   physiqueTimeline,
   round1,
   valueAsOf,
-  weekBurn,
-  weekMacros,
-  weekSteps,
   withUnit,
 } from '@/lib/metrics'
 import { usePhotoUrl } from '@/lib/photos'
-import type { DayIndex, FitnessTest, Member, PhotoRef, SupplementColumn, WeekData } from '@/lib/types'
+import {
+  RATING_LABEL,
+  bodyChanges,
+  highlights,
+  instagramForMonth,
+  periodTotals,
+  personalRecords,
+  scorecard,
+  testsInPeriod,
+  weeksOfMonth,
+  type PeriodTotals,
+  type Rating,
+  type ScoreItem,
+} from '@/lib/report'
+import type { FitnessTest, Member, PhotoRef, SupplementColumn, WeekData } from '@/lib/types'
 import { BODY_SLOTS, CONTENT_SLOTS, DAY_INDEXES, FACE_SLOTS, INSTAGRAM_FIELDS, SUPPLEMENT_SLOTS, TEST_PHOTO_SLOTS } from '@/lib/types'
+import { cn } from '@/lib/utils'
 import { mutate, useMember, useSelectedWeek, useWeekData, weekDraft } from '@/store/hub'
 
-const TH = 'border-b border-[#101214] p-1.5 text-left text-[11px] font-semibold text-[#3f474d]'
-const TD = 'border-b border-[#dfe2dc] p-1.5 align-top text-xs tabular-nums'
+/* ---------- The sheet's palette: one colour per area, on a dark espresso page ---------- */
 
-function ReportSection({ title, children }: { title: string; children: ReactNode }) {
+const C = {
+  page: '#120c0b',
+  card: '#1b1412',
+  line: 'rgba(255,255,255,0.08)',
+  text: '#fbeee8',
+  muted: '#bfa69d',
+  fitness: '#ff7a66',
+  cardio: '#5aa9ff',
+  nutrition: '#3fd0a4',
+  body: '#b79cff',
+  goals: '#f5c451',
+  instagram: '#ff6fb5',
+}
+
+const RATING_STYLE: Record<Rating, { color: string; bg: string; mark: string }> = {
+  star: { color: '#2b1d00', bg: '#f5c451', mark: '★' },
+  good: { color: '#3fd0a4', bg: 'rgba(63,208,164,0.14)', mark: '▲' },
+  fair: { color: '#ffb020', bg: 'rgba(255,176,32,0.14)', mark: '●' },
+  work: { color: '#ff6b6b', bg: 'rgba(255,107,107,0.14)', mark: '!' },
+  none: { color: '#bfa69d', bg: 'rgba(255,255,255,0.06)', mark: '–' },
+}
+
+const TH = 'border-b border-white/10 px-2 py-1.5 text-left text-[10px] font-bold tracking-wider text-[#bfa69d] uppercase'
+const TD = 'border-b border-white/[0.06] px-2 py-1.5 align-top text-xs tabular-nums text-[#fbeee8]'
+
+/* ---------- Building blocks ---------- */
+
+function Section({ title, color, children, className }: { title: string; color: string; children: ReactNode; className?: string }) {
   return (
-    <section className="report-section mt-6">
-      <h2 className="mb-2 font-display text-xl font-bold tracking-tight text-[#101214] uppercase">{title}</h2>
+    <section className={cn('report-section mt-7', className)}>
+      <h2 className="mb-3 flex items-center gap-2.5 font-display text-base font-black tracking-[0.12em] uppercase" style={{ color: C.text }}>
+        <span aria-hidden className="h-4 w-1.5 rounded-full" style={{ background: color }} />
+        {title}
+      </h2>
       {children}
     </section>
   )
 }
 
-function Boxes({ items }: { items: [string, string][] }) {
+function Tile({ label, value, note, color }: { label: string; value: string; note?: string; color: string }) {
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {items.map(([label, value]) => (
-        <div key={label} className="rounded-lg border border-[#dfe2dc] bg-white p-2.5">
-          <div className="text-[11px] text-[#5d666d]">{label}</div>
-          <div className="mt-0.5 text-base font-bold text-[#101214] tabular-nums">{value}</div>
+    <div
+      className="relative overflow-hidden rounded-xl border p-3"
+      style={{ borderColor: C.line, background: `linear-gradient(160deg, ${color}26, ${C.card} 55%)` }}
+    >
+      <div className="text-[10px] font-bold tracking-wider uppercase" style={{ color }}>
+        {label}
+      </div>
+      <div className="mt-1 font-display text-xl leading-tight font-black tabular-nums" style={{ color: C.text }}>
+        {value}
+      </div>
+      {note && (
+        <div className="mt-0.5 text-[10px]" style={{ color: C.muted }}>
+          {note}
         </div>
-      ))}
+      )}
     </div>
   )
 }
 
-function ReportPhoto({ photo, label, aspect = 'aspect-[3/4]' }: { photo?: PhotoRef; label: string; aspect?: string }) {
-  const url = usePhotoUrl(photo?.id)
+function Tiles({ children, cols = 'sm:grid-cols-4' }: { children: ReactNode; cols?: string }) {
+  return <div className={cn('grid grid-cols-2 gap-2', cols)}>{children}</div>
+}
+
+function Badge({ rating }: { rating: Rating }) {
+  const s = RATING_STYLE[rating]
   return (
-    <div className={`${aspect} flex items-center justify-center overflow-hidden rounded-lg bg-[#e8eae6] p-1 text-center text-[11px] text-[#5d666d]`}>
-      {url ? <img src={url} alt={label} className="size-full object-contain" /> : label}
+    <span
+      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold whitespace-nowrap"
+      style={{ color: s.color, background: s.bg }}
+    >
+      <span aria-hidden>{s.mark}</span>
+      {RATING_LABEL[rating]}
+    </span>
+  )
+}
+
+function Bar({ pct, rating }: { pct: number | null; rating: Rating }) {
+  const width = pct === null ? 0 : Math.min(100, Math.max(0, pct))
+  const color = rating === 'star' ? '#f5c451' : RATING_STYLE[rating].color
+  return (
+    <div className="flex items-center gap-2">
+      <div className="h-1.5 w-full min-w-16 overflow-hidden rounded-full bg-white/10">
+        <div className="h-full rounded-full" style={{ width: `${width}%`, background: color }} />
+      </div>
+      <span className="w-10 text-right text-[11px] tabular-nums" style={{ color: C.muted }}>
+        {pct === null ? '—' : `${formatNumber(Math.round(pct), 0)}%`}
+      </span>
     </div>
   )
 }
 
-function GoalsTable({ title, goals }: { title: string; goals: ResolvedGoal[] }) {
+function Table({ head, children, caption }: { head: string[]; children: ReactNode; caption?: string }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-[#101214]">
-        <caption className="mb-1 text-left text-xs font-semibold">{title}</caption>
-        <thead>
-          <tr>
-            {['Goal', 'Target', 'Achieved', '% achieved', '% left'].map((h) => (
-              <th key={h} scope="col" className={TH}>
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {goals.map((g) => (
-            <tr key={g.metric.id}>
-              <th scope="row" className={`${TD} text-left font-medium`}>
-                {g.metric.label}
-              </th>
-              <td className={TD}>{withUnit(g.target, g.metric.unit)}</td>
-              <td className={TD}>{withUnit(g.achieved, g.metric.unit)}</td>
-              <td className={TD}>{g.progress.achievedPct === null ? '—' : `${formatNumber(g.progress.achievedPct)}%`}</td>
-              <td className={TD}>{g.progress.remainingPct === null ? '—' : `${formatNumber(g.progress.remainingPct)}%`}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
-}
-
-function TestResultsTable({ caption, head, rows }: { caption: string; head: string[]; rows: string[][] }) {
-  return (
-    <div className="mt-3 overflow-x-auto">
-      <table className="w-full border-collapse text-[#101214]">
-        <caption className="mb-1 text-left text-xs font-semibold">{caption}</caption>
+    <div className="overflow-x-auto rounded-xl border" style={{ borderColor: C.line, background: C.card }}>
+      <table className="w-full border-collapse">
+        {caption && (
+          <caption className="px-2 pt-2 text-left text-[10px]" style={{ color: C.muted }}>
+            {caption}
+          </caption>
+        )}
         <thead>
           <tr>
             {head.map((h) => (
@@ -106,120 +164,623 @@ function TestResultsTable({ caption, head, rows }: { caption: string; head: stri
             ))}
           </tr>
         </thead>
-        <tbody>
-          {rows.map(([name, ...cells], i) => (
-            <tr key={i}>
-              <th scope="row" className={`${TD} text-left font-medium`}>
-                {name}
-              </th>
-              {cells.map((cell, j) => (
-                <td key={j} className={TD}>
-                  {cell}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
+        <tbody>{children}</tbody>
       </table>
     </div>
   )
 }
 
-function TestResults({ test }: { test?: FitnessTest }) {
-  const strength = test?.strength.filter((e) => e.name.trim()) ?? []
-  const endurance = test?.endurance.filter((e) => e.name.trim()) ?? []
-  const change = (pr: string, prev: string) => {
-    const c = prChange(pr, prev)
-    return c === null ? '—' : c === 0 ? 'Same' : `${c > 0 ? '+' : '−'}${formatNumber(Math.abs(c))}`
-  }
+function ReportPhoto({ photo, label, aspect = 'aspect-[3/4]' }: { photo?: PhotoRef; label: string; aspect?: string }) {
+  const url = usePhotoUrl(photo?.id)
   return (
-    <>
-      {strength.length > 0 && (
-        <TestResultsTable
-          caption="Strength test"
-          head={['Exercise', 'Sets × reps', 'Previous PR', 'Current PR', 'Change']}
-          rows={strength.map((e) => [
-            e.name.trim(),
-            e.sets || e.reps ? `${e.sets || '—'} × ${e.reps || '—'}` : '—',
-            e.prevPr || '—',
-            e.pr || '—',
-            change(e.pr, e.prevPr),
-          ])}
-        />
-      )}
-      {endurance.length > 0 && (
-        <TestResultsTable
-          caption="Endurance test"
-          head={['Exercise', 'Time', 'Distance', 'Heart rate']}
-          rows={endurance.map((e) => [e.name.trim(), e.time || '—', e.distance || '—', e.hr ? `${e.hr} bpm` : '—'])}
-        />
-      )}
-    </>
+    <figure className="m-0">
+      <div
+        className={`${aspect} flex items-center justify-center overflow-hidden rounded-xl border p-1 text-center text-[10px]`}
+        style={{ borderColor: C.line, background: C.card, color: C.muted }}
+      >
+        {url ? <img src={url} alt={label} className="size-full rounded-lg object-cover" /> : 'No photo'}
+      </div>
+      <figcaption className="mt-1 text-center text-[10px]" style={{ color: C.muted }}>
+        {label}
+      </figcaption>
+    </figure>
   )
 }
 
-function doseSummary(week: WeekData, day: DayIndex, column: SupplementColumn) {
+/** Overall score: the average of every rated item, capped at 100 each. */
+function ScoreRing({ items }: { items: ScoreItem[] }) {
+  const rated = items.filter((i) => i.pct !== null)
+  const score = rated.length ? Math.round(rated.reduce((s, i) => s + Math.min(100, i.pct ?? 0), 0) / rated.length) : null
+  const stars = items.filter((i) => i.rating === 'star').length
+  const r = 34
+  const circumference = 2 * Math.PI * r
+  return (
+    <div className="flex items-center gap-3">
+      <svg width="84" height="84" viewBox="0 0 84 84" role="img" aria-label={score === null ? 'No score yet' : `Overall score ${score}%`}>
+        <defs>
+          <linearGradient id="score-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#ef564b" />
+            <stop offset="100%" stopColor="#f7ee9f" />
+          </linearGradient>
+        </defs>
+        <circle cx="42" cy="42" r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="8" />
+        <circle
+          cx="42"
+          cy="42"
+          r={r}
+          fill="none"
+          stroke="url(#score-grad)"
+          strokeWidth="8"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - (score ?? 0) / 100)}
+          transform="rotate(-90 42 42)"
+        />
+        <text x="42" y="47" textAnchor="middle" fontSize="18" fontWeight="900" fill={C.text}>
+          {score === null ? '—' : score}
+        </text>
+      </svg>
+      <div>
+        <div className="text-[10px] font-bold tracking-wider uppercase" style={{ color: C.muted }}>
+          Overall score
+        </div>
+        <div className="font-display text-sm font-black" style={{ color: '#f5c451' }}>
+          {'★'.repeat(Math.min(stars, 8)) || '—'}
+        </div>
+        <div className="text-[10px]" style={{ color: C.muted }}>
+          {stars} star {stars === 1 ? 'area' : 'areas'} of {items.length}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Scorecard({ items }: { items: ScoreItem[] }) {
+  return (
+    <Table head={['Area', 'Achieved', 'Target', 'Progress', 'Status']}>
+      {items.map((item) => (
+        <tr key={item.id}>
+          <th scope="row" className={`${TD} text-left font-semibold`}>
+            {item.label}
+            {item.note && (
+              <div className="text-[10px] font-normal" style={{ color: C.muted }}>
+                {item.note}
+              </div>
+            )}
+          </th>
+          <td className={TD}>{item.actual}</td>
+          <td className={TD}>{item.target}</td>
+          <td className={`${TD} w-40`}>
+            <Bar pct={item.pct} rating={item.rating} />
+          </td>
+          <td className={TD}>
+            <Badge rating={item.rating} />
+          </td>
+        </tr>
+      ))}
+    </Table>
+  )
+}
+
+function Highlights({ wentWell, toImprove }: { wentWell: string[]; toImprove: string[] }) {
+  const column = (title: string, list: string[], color: string, empty: string, mark: string) => (
+    <div className="rounded-xl border p-3" style={{ borderColor: `${color}55`, background: `linear-gradient(160deg, ${color}1f, ${C.card} 60%)` }}>
+      <h3 className="mb-2 text-xs font-black tracking-wider uppercase" style={{ color }}>
+        {title}
+      </h3>
+      {list.length ? (
+        <ul className="flex flex-col gap-1.5">
+          {list.map((text) => (
+            <li key={text} className="flex gap-2 text-xs" style={{ color: C.text }}>
+              <span aria-hidden className="font-bold" style={{ color }}>
+                {mark}
+              </span>
+              {text}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-xs" style={{ color: C.muted }}>
+          {empty}
+        </p>
+      )}
+    </div>
+  )
+  return (
+    <div className="grid gap-2 md:grid-cols-2 print:grid-cols-2">
+      {column('What went well', wentWell, '#3fd0a4', 'Log more of the period to see wins here.', '✓')}
+      {column('What to improve', toImprove, '#ff7a66', 'Nothing flagged. Keep it up.', '→')}
+    </div>
+  )
+}
+
+function TestTables({ tests }: { tests: FitnessTest[] }) {
+  if (!tests.length) return <p className="text-xs" style={{ color: C.muted }}>No fitness test in this period.</p>
+  return (
+    <div className="flex flex-col gap-3">
+      {tests.map((test) => {
+        const strength = test.strength.filter((e) => e.name.trim())
+        const endurance = test.endurance.filter((e) => e.name.trim())
+        return (
+          <div key={test.id} className="flex flex-col gap-2">
+            <Tiles>
+              <Tile color={C.body} label="Test date" value={test.date || '—'} />
+              <Tile color={C.body} label="Weight / body fat" value={`${test.weight || '—'} kg / ${test.bf || '—'}%`} />
+              <Tile color={C.cardio} label="Resting HR" value={test.rhr || '—'} />
+              <Tile color={C.cardio} label="VO2max" value={test.vo2 || '—'} />
+            </Tiles>
+            {strength.length > 0 && (
+              <Table head={['Strength test', 'Sets × reps', 'Previous PR', 'Current PR', 'Change']}>
+                {strength.map((e) => {
+                  const c = prChange(e.pr, e.prevPr)
+                  return (
+                    <tr key={e.id}>
+                      <th scope="row" className={`${TD} text-left font-semibold`}>
+                        {e.name.trim()}
+                      </th>
+                      <td className={TD}>{e.sets || e.reps ? `${e.sets || '—'} × ${e.reps || '—'}` : '—'}</td>
+                      <td className={TD}>{e.prevPr || '—'}</td>
+                      <td className={TD}>{e.pr || '—'}</td>
+                      <td className={TD} style={{ color: c && c > 0 ? '#3fd0a4' : c && c < 0 ? '#ff6b6b' : undefined }}>
+                        {c === null ? '—' : c === 0 ? 'Same' : `${c > 0 ? '▲ +' : '▼ −'}${formatNumber(Math.abs(c))}`}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </Table>
+            )}
+            {endurance.length > 0 && (
+              <Table head={['Endurance test', 'Time', 'Distance', 'Heart rate']}>
+                {endurance.map((e) => (
+                  <tr key={e.id}>
+                    <th scope="row" className={`${TD} text-left font-semibold`}>
+                      {e.name.trim()}
+                    </th>
+                    <td className={TD}>{e.time || '—'}</td>
+                    <td className={TD}>{e.distance || '—'}</td>
+                    <td className={TD}>{e.hr ? `${e.hr} bpm` : '—'}</td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+            <div className="grid grid-cols-4 gap-2">
+              {TEST_PHOTO_SLOTS.map(({ id, label }) => (
+                <ReportPhoto key={id} label={label} photo={test.photos[id]} />
+              ))}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function doseSummary(week: WeekData, day: (typeof DAY_INDEXES)[number], column: SupplementColumn) {
   const doses = week.nutrition[day]?.supplements[column.id]
-  const parts = SUPPLEMENT_SLOTS.flatMap(({ id, label }) => {
+  const parts = SUPPLEMENT_SLOTS.flatMap(({ id, short }) => {
     const dose = doses?.[id]?.trim()
-    return dose ? [`${label[0]}: ${dose}`] : []
+    return dose ? [`${short}: ${dose}`] : []
   })
   return parts.join(', ') || '—'
 }
 
 function SupplementsTable({ member, week }: { member: Member; week: WeekData }) {
   const columns = member.supplements.filter((c) =>
-    DAY_INDEXES.some((d) =>
-      Object.values(week.nutrition[d]?.supplements[c.id] ?? {}).some((dose) => dose?.trim()),
-    ),
+    DAY_INDEXES.some((d) => Object.values(week.nutrition[d]?.supplements[c.id] ?? {}).some((dose) => dose?.trim())),
   )
-  if (!columns.length) return <p className="text-xs text-[#5d666d]">No supplements logged this week.</p>
+  if (!columns.length) return <p className="text-xs" style={{ color: C.muted }}>No supplements logged this week.</p>
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-[#101214]">
-        <caption className="mb-1 text-left text-[11px] text-[#5d666d]">B: breakfast, L: lunch, D: dinner</caption>
-        <thead>
-          <tr>
-            <th scope="col" className={TH}>
-              Day
-            </th>
-            {columns.map((c, i) => (
-              <th key={c.id} scope="col" className={TH}>
-                {c.name.trim() || `Supplement ${i + 1}`}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {DAY_INDEXES.map((d) => (
-            <tr key={d}>
-              <th scope="row" className={`${TD} text-left font-medium`}>
-                {DAY_LONG[d - 1]}
-              </th>
-              {columns.map((c) => (
-                <td key={c.id} className={TD}>
-                  {doseSummary(week, d, c)}
-                </td>
-              ))}
-            </tr>
+    <Table
+      head={['Day', ...columns.map((c, i) => c.name.trim() || `Supplement ${i + 1}`)]}
+      caption={SUPPLEMENT_SLOTS.map((s) => `${s.short}: ${s.label.toLowerCase()}`).join(' · ')}
+    >
+      {DAY_INDEXES.map((d) => (
+        <tr key={d}>
+          <th scope="row" className={`${TD} text-left font-semibold`}>
+            {DAY_LONG[d - 1]}
+          </th>
+          {columns.map((c) => (
+            <td key={c.id} className={TD}>
+              {doseSummary(week, d, c)}
+            </td>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </tr>
+      ))}
+    </Table>
   )
 }
+
+/** Tiles shared by both reports. */
+function SummaryTiles({ t, member, asOf }: { t: PeriodTotals; member: Member; asOf: string }) {
+  const perDay = (v: number) => formatNumber(Math.round(v / Math.max(1, t.foodDays)), 0)
+  return (
+    <Tiles>
+      <Tile color={C.fitness} label="Steps" value={formatNumber(t.steps, 0)} note={`≈ ${formatNumber(Math.round(t.steps / t.daysElapsed), 0)} a day`} />
+      <Tile color={C.fitness} label="Calories burned" value={withUnit(t.burn, 'kcal')} />
+      <Tile color={C.fitness} label="Training days" value={`${t.trainingDays} / ${t.daysElapsed}`} note={`${t.exercises} exercises · ${t.workingSets} sets`} />
+      <Tile color={C.cardio} label="Cardio" value={`${formatNumber(round1(t.cardioMinutes))} min`} note={`${formatNumber(round1(t.distance))} km covered`} />
+      <Tile color={C.nutrition} label="Calories eaten" value={withUnit(Math.round(t.intake), 'kcal')} note={t.foodDays ? `≈ ${perDay(t.intake)} kcal a logged day` : 'No food logged'} />
+      <Tile color={C.nutrition} label="Protein" value={withUnit(round1(t.protein), 'g')} note={t.foodDays ? `≈ ${perDay(t.protein)} g a logged day` : undefined} />
+      <Tile color={C.body} label="Weight" value={withUnit(valueAsOf(member, 'weight', asOf), 'kg')} />
+      <Tile color={C.body} label="Body fat" value={withUnit(valueAsOf(member, 'bf', asOf), '%')} />
+    </Tiles>
+  )
+}
+
+function SheetHeader({ member, title, period, status }: { member: Member; title: string; period: string; status?: ReactNode }) {
+  return (
+    <header className="relative overflow-hidden rounded-2xl border p-5" style={{ borderColor: C.line, background: 'linear-gradient(135deg, #2a1511, #120c0b 60%)' }}>
+      <span aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ background: 'linear-gradient(90deg, #ef564b, #f3a275, #f7ee9f)' }} />
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <div className="mb-3 flex items-center gap-2">
+            <img src={markUrl} alt="" className="size-8 rounded-lg" />
+            <span
+              role="img"
+              aria-label="Fit Track"
+              className="block h-5 w-[95px]"
+              style={{
+                background: 'linear-gradient(110deg, #ef564b, #f7ee9f)',
+                WebkitMaskImage: `url(${wordmarkUrl})`,
+                maskImage: `url(${wordmarkUrl})`,
+                WebkitMaskSize: 'contain',
+                maskSize: 'contain',
+                WebkitMaskRepeat: 'no-repeat',
+                maskRepeat: 'no-repeat',
+              }}
+            />
+          </div>
+          <p className="text-[10px] font-bold tracking-[0.2em] uppercase" style={{ color: '#f3a275' }}>
+            {title}
+          </p>
+          <h1 className="mt-1 font-display text-3xl leading-none font-black tracking-tight" style={{ color: C.text }}>
+            {member.name}
+          </h1>
+          <p className="mt-1.5 text-sm" style={{ color: C.muted }}>
+            {period}
+          </p>
+        </div>
+        {status}
+      </div>
+    </header>
+  )
+}
+
+/* ---------- Weekly ---------- */
+
+function WeeklyReport({ member, weekKey, week }: { member: Member; weekKey: string; week: WeekData }) {
+  const dates = datesInWeek(weekKey)
+  const t = periodTotals(member, dates)
+  const items = scorecard(member, 'weekly', weekKey)
+  const tests = testsInPeriod(member, dates)
+  const body = bodyChanges(member, dates)
+  const notes = highlights(items, body, personalRecords(tests))
+  const physique = week.physique
+  const pair = (a?: string, b?: string) => `${a || '—'} / ${b || '—'}`
+  const cm = (v?: string) => (v ? `${v} cm` : '—')
+
+  const days = DAY_INDEXES.map((d) => {
+    const m = dayMacros(week.nutrition[d])
+    return { label: DAY_SHORT[d - 1], cal: m.cal, pro: m.pro, carb: m.carb, fat: m.fat, fiber: m.fiber, steps: t.daily[d - 1].steps, burn: t.daily[d - 1].burn, cardio: t.daily[d - 1].cardio }
+  })
+  const timeline = physiqueTimeline(member)
+    .filter(({ key }) => key <= weekKey)
+    .slice(-12)
+    .map(({ key: k, physique: p }) => ({ label: `W${isoWeekNumber(k)}`, weight: num(p.weight), bf: num(p.bf), waist: num(p.waist), chest: num(p.chest) }))
+
+  return (
+    <>
+      <SheetHeader
+        member={member}
+        title="Weekly performance report"
+        period={`Week ${isoWeekNumber(weekKey)} · ${weekRangeLabel(weekKey)}`}
+        status={
+          <div className="flex flex-col items-end gap-2">
+            <ScoreRing items={items} />
+            <span
+              className="rounded-full px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase"
+              style={week.finalized ? { background: '#3fd0a4', color: '#04261b' } : { background: 'rgba(255,255,255,0.08)', color: C.muted }}
+            >
+              {week.finalized ? `Finalized ${week.finalizedAt ?? ''}` : 'Draft'}
+            </span>
+          </div>
+        }
+      />
+
+      <div className="mt-5">
+        <SummaryTiles t={t} member={member} asOf={weekKey} />
+      </div>
+
+      <Section title="Scorecard" color={C.goals}>
+        <Scorecard items={items} />
+        <p className="mt-1.5 text-[10px]" style={{ color: C.muted }}>
+          ★ Star: 95% of target or more · On track: 75–95% · Getting there: 50–75% · Needs work: under 50%
+        </p>
+      </Section>
+
+      <Section title="Highlights" color="#3fd0a4">
+        <Highlights {...notes} />
+      </Section>
+
+      <Section title="Training, day by day" color={C.fitness}>
+        <Table head={['Day', 'Focus', 'Exercises', 'Sets', 'Supersets', 'Cardio', 'Burn', 'Steps']}>
+          {DAY_INDEXES.map((d) => {
+            const f = week.fitness[d]
+            const trained = t.daily[d - 1].trained
+            return (
+              <tr key={d}>
+                <th scope="row" className={`${TD} text-left font-semibold`}>
+                  <span className="mr-1.5" style={{ color: trained ? '#3fd0a4' : C.muted }} aria-hidden>
+                    {trained ? '●' : '○'}
+                  </span>
+                  {DAY_LONG[d - 1]}
+                </th>
+                <td className={TD}>{f?.type || '—'}</td>
+                <td className={TD}>{dayExercises(f) || '—'}</td>
+                <td className={TD}>{dayWorkingSets(f) || '—'}</td>
+                <td className={TD}>{daySupersets(f) || '—'}</td>
+                <td className={TD}>
+                  {dayCardioMinutes(f) ? `${formatNumber(dayCardioMinutes(f))} min` : '—'}
+                  {dayDistance(f) ? ` · ${formatNumber(dayDistance(f))} km` : ''}
+                </td>
+                <td className={TD}>{f?.burn || '—'}</td>
+                <td className={TD}>{f?.steps ? formatNumber(num(f.steps), 0) : '—'}</td>
+              </tr>
+            )
+          })}
+        </Table>
+      </Section>
+
+      <Section title="Nutrition, day by day" color={C.nutrition}>
+        <Table head={['Day', 'Calories', 'Protein', 'Carbs', 'Fat', 'Fiber']}>
+          {DAY_INDEXES.map((d) => {
+            const m = dayMacros(week.nutrition[d])
+            return (
+              <tr key={d}>
+                <th scope="row" className={`${TD} text-left font-semibold`}>
+                  {DAY_LONG[d - 1]}
+                </th>
+                <td className={TD}>{m.cal ? formatNumber(round1(m.cal)) : '—'}</td>
+                <td className={TD}>{m.pro ? `${formatNumber(round1(m.pro))} g` : '—'}</td>
+                <td className={TD}>{m.carb ? `${formatNumber(round1(m.carb))} g` : '—'}</td>
+                <td className={TD}>{m.fat ? `${formatNumber(round1(m.fat))} g` : '—'}</td>
+                <td className={TD}>{m.fiber ? `${formatNumber(round1(m.fiber))} g` : '—'}</td>
+              </tr>
+            )
+          })}
+        </Table>
+        <div className="mt-3">
+          <SupplementsTable member={member} week={week} />
+        </div>
+      </Section>
+
+      <Section title="Physique" color={C.body}>
+        <Tiles>
+          <Tile color={C.body} label="Weight" value={withUnit(valueAsOf(member, 'weight', weekKey), 'kg')} />
+          <Tile color={C.body} label="Body fat" value={withUnit(valueAsOf(member, 'bf', weekKey), '%')} />
+          <Tile color={C.body} label="Lean mass" value={physique.lean ? `${physique.lean} kg` : '—'} />
+          <Tile color={C.body} label="BMI / BP" value={`${physique.bmi || '—'} / ${physique.bp || '—'}`} />
+          <Tile color={C.body} label="Chest" value={cm(physique.chest)} />
+          <Tile color={C.body} label="Waist" value={cm(physique.waist)} />
+          <Tile color={C.body} label="Hip" value={cm(physique.hip)} />
+          <Tile color={C.body} label="Abdomen" value={cm(physique.abd)} />
+          <Tile color={C.body} label="Arm L / R" value={pair(physique.armL, physique.armR)} note="cm" />
+          <Tile color={C.body} label="Forearm L / R" value={pair(physique.foreL, physique.foreR)} note="cm" />
+          <Tile color={C.body} label="Thigh L / R" value={pair(physique.thighL, physique.thighR)} note="cm" />
+          <Tile color={C.body} label="Calf L / R" value={pair(physique.calfL, physique.calfR)} note="cm" />
+        </Tiles>
+        <div className="mt-3 grid grid-cols-4 gap-2">
+          {BODY_SLOTS.map(({ id, label }) => (
+            <ReportPhoto key={id} label={label} photo={week.photos[id]} />
+          ))}
+        </div>
+        <div className="mt-2 grid grid-cols-4 gap-2">
+          {FACE_SLOTS.map(({ id, label }) => (
+            <ReportPhoto key={id} label={label} aspect="aspect-square" photo={week.photos[id]} />
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Fitness test" color={C.cardio}>
+        <TestTables tests={tests} />
+      </Section>
+
+      <Section title="Instagram" color={C.instagram}>
+        <Tiles cols="sm:grid-cols-3">
+          {INSTAGRAM_FIELDS.map(({ key, label }) => (
+            <Tile key={key} color={C.instagram} label={label} value={week.instagram[key] ? formatNumber(num(week.instagram[key]), 0) : '—'} />
+          ))}
+        </Tiles>
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {CONTENT_SLOTS.map(({ id, label }) => (
+            <ReportPhoto key={id} label={label} aspect="aspect-[9/16]" photo={week.content[id]?.photo} />
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Performance graphs" color={C.goals}>
+        <div className="grid gap-2 md:grid-cols-2 print:grid-cols-2">
+          <DailyBarChart theme="report" height={150} title="Steps" subtitle="Daily total" data={days} series={[{ key: 'steps', name: 'Steps' }]} target={10000} />
+          <DailyBarChart theme="report" height={150} title="Calories burned" subtitle="Daily, kcal" unit="kcal" data={days} series={[{ key: 'burn', name: 'Burned', slot: 0 }]} />
+          <DailyBarChart theme="report" height={150} title="Calories eaten" subtitle="Daily, kcal" unit="kcal" data={days} series={[{ key: 'cal', name: 'Eaten', slot: 2 }]} />
+          <DailyBarChart
+            theme="report"
+            height={150}
+            title="Macros"
+            subtitle="Daily protein, carbs and fat, grams"
+            unit="g"
+            data={days}
+            series={[
+              { key: 'pro', name: 'Protein', slot: 2 },
+              { key: 'carb', name: 'Carbs', slot: 4 },
+              { key: 'fat', name: 'Fat', slot: 3 },
+            ]}
+          />
+          <LineTrendChart theme="report" height={150} title="Weight" subtitle="Last 12 weeks, kg" unit="kg" data={timeline} series={[{ key: 'weight', name: 'Weight', slot: 1 }]} />
+          <LineTrendChart theme="report" height={150} title="Body fat" subtitle="Last 12 weeks, %" unit="%" data={timeline} series={[{ key: 'bf', name: 'Body fat', slot: 3 }]} />
+        </div>
+      </Section>
+    </>
+  )
+}
+
+/* ---------- Monthly ---------- */
+
+function MonthlyReport({ member, month }: { member: Member; month: string }) {
+  const dates = datesInMonth(month)
+  const t = periodTotals(member, dates)
+  const items = scorecard(member, 'monthly', month)
+  const tests = testsInPeriod(member, dates)
+  const body = bodyChanges(member, dates)
+  const notes = highlights(items, body, personalRecords(tests))
+  const ig = instagramForMonth(member, month)
+  const lastWeek = weeksOfMonth(month).at(-1)!
+
+  const weekRows = weeksOfMonth(month).map((key) => {
+    const inMonth = datesInWeek(key).filter((d) => d.getMonth() === fromDateKey(`${month}-01`).getMonth())
+    const w = periodTotals(member, inMonth)
+    return { key, w, days: inMonth.length }
+  })
+
+  const daily = t.daily.map((d) => ({ label: d.label, steps: d.steps, burn: d.burn, cal: d.intake, pro: d.protein }))
+  const weekly = weekRows.map(({ key, w }) => ({
+    label: `W${isoWeekNumber(key)}`,
+    weight: valueAsOf(member, 'weight', key),
+    bf: valueAsOf(member, 'bf', key),
+    training: w.trainingDays,
+  }))
+  const followersChange = ig.followersStart !== null && ig.followersEnd !== null ? ig.followersEnd - ig.followersStart : null
+
+  return (
+    <>
+      <SheetHeader
+        member={member}
+        title="Monthly performance report"
+        period={`${monthLabel(month)} · ${dates.length} days · ${weekRows.length} weeks`}
+        status={<ScoreRing items={items} />}
+      />
+
+      <div className="mt-5">
+        <SummaryTiles t={t} member={member} asOf={lastWeek} />
+      </div>
+
+      <Section title="Monthly scorecard" color={C.goals}>
+        <Scorecard items={items} />
+        <p className="mt-1.5 text-[10px]" style={{ color: C.muted }}>
+          ★ Star: 95% of target or more · On track: 75–95% · Getting there: 50–75% · Needs work: under 50%
+        </p>
+      </Section>
+
+      <Section title="Highlights of the month" color="#3fd0a4">
+        <Highlights {...notes} />
+      </Section>
+
+      <Section title="Body change" color={C.body}>
+        <Tiles cols="sm:grid-cols-2">
+          {body.map((b) => (
+            <Tile
+              key={b.field}
+              color={C.body}
+              label={b.label}
+              value={`${withUnit(b.start, b.unit)} → ${withUnit(b.end, b.unit)}`}
+              note={b.change === null ? 'Not enough measurements yet' : b.change === 0 ? 'No change' : `${b.change > 0 ? '+' : '−'}${withUnit(Math.abs(b.change), b.unit)} this month`}
+            />
+          ))}
+        </Tiles>
+      </Section>
+
+      <Section title="Week by week" color={C.fitness}>
+        <Table head={['Week', 'Training', 'Steps', 'Burn', 'Cardio', 'Avg kcal eaten', 'Avg protein', 'Weight', 'Body fat']}>
+          {weekRows.map(({ key, w, days }) => (
+            <tr key={key}>
+              <th scope="row" className={`${TD} text-left font-semibold`}>
+                W{isoWeekNumber(key)}
+                <div className="text-[10px] font-normal" style={{ color: C.muted }}>
+                  {weekRangeLabel(key, { year: false })}
+                </div>
+              </th>
+              <td className={TD}>
+                {w.trainingDays} / {days}
+              </td>
+              <td className={TD}>{formatNumber(w.steps, 0)}</td>
+              <td className={TD}>{formatNumber(w.burn, 0)}</td>
+              <td className={TD}>{w.cardioMinutes ? `${formatNumber(round1(w.cardioMinutes))} min` : '—'}</td>
+              <td className={TD}>{w.foodDays ? formatNumber(Math.round(w.intake / w.foodDays), 0) : '—'}</td>
+              <td className={TD}>{w.foodDays ? `${formatNumber(Math.round(w.protein / w.foodDays), 0)} g` : '—'}</td>
+              <td className={TD}>{withUnit(valueAsOf(member, 'weight', key), 'kg')}</td>
+              <td className={TD}>{withUnit(valueAsOf(member, 'bf', key), '%')}</td>
+            </tr>
+          ))}
+        </Table>
+      </Section>
+
+      <Section title="Nutrition averages" color={C.nutrition}>
+        <Tiles cols="sm:grid-cols-5">
+          {(
+            [
+              ['Calories', t.intake, 'kcal'],
+              ['Protein', t.protein, 'g'],
+              ['Carbs', t.carbs, 'g'],
+              ['Fat', t.fat, 'g'],
+              ['Fiber', t.fiber, 'g'],
+            ] as const
+          ).map(([label, total, unit]) => (
+            <Tile
+              key={label}
+              color={C.nutrition}
+              label={label}
+              value={t.foodDays ? withUnit(Math.round(total / t.foodDays), unit) : '—'}
+              note="per logged day"
+            />
+          ))}
+        </Tiles>
+        <p className="mt-1.5 text-[10px]" style={{ color: C.muted }}>
+          Food logged on {t.foodDays} of {t.daysElapsed} days · supplements on {t.supplementDays}
+        </p>
+      </Section>
+
+      <Section title="Fitness tests this month" color={C.cardio}>
+        <TestTables tests={tests} />
+      </Section>
+
+      <Section title="Instagram this month" color={C.instagram}>
+        <Tiles cols="sm:grid-cols-3">
+          <Tile
+            color={C.instagram}
+            label="Followers"
+            value={ig.followersEnd === null ? '—' : formatNumber(ig.followersEnd, 0)}
+            note={followersChange === null ? undefined : `${followersChange >= 0 ? '+' : '−'}${formatNumber(Math.abs(followersChange), 0)} this month`}
+          />
+          <Tile color={C.instagram} label="Views" value={formatNumber(ig.views, 0)} note="sum of weekly views" />
+          <Tile color={C.instagram} label="Viewers" value={formatNumber(ig.viewers, 0)} note="sum of weekly viewers" />
+          <Tile color={C.instagram} label="Profile visits" value={formatNumber(ig.visits, 0)} />
+          <Tile color={C.instagram} label="Reels published" value={formatNumber(ig.reels, 0)} />
+          <Tile color={C.instagram} label="Stories published" value={formatNumber(ig.stories, 0)} />
+        </Tiles>
+      </Section>
+
+      <Section title="Performance graphs" color={C.goals}>
+        <div className="grid gap-2 md:grid-cols-2 print:grid-cols-2">
+          <DailyBarChart theme="report" height={150} title="Steps" subtitle="Each day of the month" data={daily} series={[{ key: 'steps', name: 'Steps' }]} target={10000} />
+          <DailyBarChart theme="report" height={150} title="Calories burned" subtitle="Each day, kcal" unit="kcal" data={daily} series={[{ key: 'burn', name: 'Burned', slot: 0 }]} />
+          <DailyBarChart theme="report" height={150} title="Calories eaten" subtitle="Each day, kcal" unit="kcal" data={daily} series={[{ key: 'cal', name: 'Eaten', slot: 2 }]} />
+          <DailyBarChart theme="report" height={150} title="Protein" subtitle="Each day, grams" unit="g" data={daily} series={[{ key: 'pro', name: 'Protein', slot: 2 }]} />
+          <LineTrendChart theme="report" height={150} title="Weight" subtitle="By week, kg" unit="kg" data={weekly} series={[{ key: 'weight', name: 'Weight', slot: 1 }]} />
+          <LineTrendChart theme="report" height={150} title="Body fat" subtitle="By week, %" unit="%" data={weekly} series={[{ key: 'bf', name: 'Body fat', slot: 3 }]} />
+        </div>
+      </Section>
+    </>
+  )
+}
+
+/* ---------- Page ---------- */
 
 export function ReportPage() {
   const member = useMember()
   const key = useSelectedWeek()
   const week = useWeekData()
-  const macros = weekMacros(week)
-  const physique = week.physique
-  const month = monthKeyOfWeek(key)
-  const weekEnd = toDateKey(addDays(fromDateKey(key), 6))
-  const test =
-    member.fitnessTests.find((t) => t.date >= key && t.date <= weekEnd) ??
-    member.fitnessTests.find((t) => t.date <= weekEnd)
+  const [kind, setKind] = useState<'weekly' | 'monthly'>('weekly')
+  const [month, setMonth] = useState(() => monthKeyOfWeek(key))
 
   function finalize(finalized: boolean) {
     mutate((m) => {
@@ -229,56 +790,27 @@ export function ReportPage() {
     })
   }
 
-  const days = DAY_INDEXES.map((d) => {
-    const m = dayMacros(week.nutrition[d])
-    const fitness = week.fitness[d]
-    return {
-      label: DAY_SHORT[d - 1],
-      cal: m.cal,
-      pro: m.pro,
-      carb: m.carb,
-      fat: m.fat,
-      fiber: m.fiber,
-      burn: dayBurn(fitness),
-      steps: daySteps(fitness),
-      cardio: fitness?.cardio.reduce((sum, x) => sum + (num(x.duration) ?? 0), 0) ?? 0,
-    }
-  })
-
-  const timeline = physiqueTimeline(member).map(({ key: k, physique: p }) => ({
-    label: `W${isoWeekNumber(k)}`,
-    weight: num(p.weight),
-    bf: num(p.bf),
-    lean: num(p.lean),
-    waist: num(p.waist),
-    hip: num(p.hip),
-    chest: num(p.chest),
-    neck: num(p.neck),
-  }))
-
-  const pair = (a?: string, b?: string) => `${a || '—'} / ${b || '—'} cm`
-  const cm = (v?: string) => (v ? `${v} cm` : '—')
-
   return (
     <>
       <div className="no-print">
         <PageHeader
-          eyebrow="Weekly report"
+          eyebrow={kind === 'weekly' ? 'Weekly report' : 'Monthly report'}
           title="Report"
-          description="A clean sheet for your nutritionist, model mentor and performance trainer. Print it or save it as a PDF."
+          description="A scored summary for coaches and clients. Print it or save it as a PDF."
           actions={
             <>
-              {week.finalized ? (
-                <Button variant="outline" onClick={() => finalize(false)}>
-                  <RotateCcw aria-hidden />
-                  Reopen
-                </Button>
-              ) : (
-                <Button variant="outline" onClick={() => finalize(true)}>
-                  <Stamp aria-hidden />
-                  Finalize week
-                </Button>
-              )}
+              {kind === 'weekly' &&
+                (week.finalized ? (
+                  <Button variant="outline" onClick={() => finalize(false)}>
+                    <RotateCcw aria-hidden />
+                    Reopen
+                  </Button>
+                ) : (
+                  <Button variant="outline" onClick={() => finalize(true)}>
+                    <Stamp aria-hidden />
+                    Finalize week
+                  </Button>
+                ))}
               <Button onClick={() => window.print()}>
                 <Printer aria-hidden />
                 Print / save PDF
@@ -286,246 +818,40 @@ export function ReportPage() {
             </>
           }
         />
+        <div className="mb-5 flex flex-wrap items-center gap-3">
+          <Segmented
+            label="Report type"
+            options={[
+              { value: 'weekly', label: 'Weekly' },
+              { value: 'monthly', label: 'Monthly' },
+            ]}
+            value={kind}
+            onChange={(v) => {
+              if (v === 'monthly') setMonth(monthKeyOfWeek(key))
+              setKind(v)
+            }}
+          />
+          {kind === 'monthly' && (
+            <div className="glass inline-flex items-center gap-1 rounded-xl p-1">
+              <Button variant="ghost" size="icon-sm" aria-label="Previous month" onClick={() => setMonth((m) => shiftMonth(m, -1))}>
+                <ChevronLeft aria-hidden />
+              </Button>
+              <span className="min-w-36 text-center text-sm font-bold">{monthLabel(month)}</span>
+              <Button variant="ghost" size="icon-sm" aria-label="Next month" onClick={() => setMonth((m) => shiftMonth(m, 1))}>
+                <ChevronRight aria-hidden />
+              </Button>
+            </div>
+          )}
+        </div>
       </div>
 
-      <article className="report-paper rounded-3xl bg-[#fbfcf9] p-5 text-[#101214] shadow-[0_30px_80px_-30px_rgb(0_0_0/0.35)] md:p-8">
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-[#101214] pb-3">
-          <div>
-            <div className="mb-3 flex items-center gap-2">
-              <img src={markUrl} alt="" className="size-8 rounded-lg" />
-              <span
-                role="img"
-                aria-label="Fit Track"
-                className="block h-5 w-[95px] bg-[#c2392f]"
-                style={{
-                  WebkitMaskImage: `url(${wordmarkUrl})`,
-                  maskImage: `url(${wordmarkUrl})`,
-                  WebkitMaskSize: 'contain',
-                  maskSize: 'contain',
-                  WebkitMaskRepeat: 'no-repeat',
-                  maskRepeat: 'no-repeat',
-                }}
-              />
-            </div>
-            <h1 className="font-display text-3xl leading-none font-bold tracking-tight uppercase">
-              Rafey: weekly personal performance report
-            </h1>
-            <p className="mt-1 text-sm text-[#5d666d]">
-              {member.name} · Week {isoWeekNumber(key)} · {weekRangeLabel(key)}
-            </p>
-          </div>
-          <div className="text-right text-sm text-[#5d666d]">
-            <div className="font-semibold text-[#101214]">{week.finalized ? 'Finalized' : 'Draft'}</div>
-            {week.finalizedAt}
-          </div>
-        </header>
-
-        <div className="mt-4">
-          <Boxes
-            items={[
-              ['Calories burned', withUnit(weekBurn(week), 'kcal')],
-              ['Steps', formatNumber(weekSteps(week), 0)],
-              ['Calories intake', withUnit(round1(macros.cal), 'kcal')],
-              ['Protein', withUnit(round1(macros.pro), 'g')],
-              ['Carbs', withUnit(round1(macros.carb), 'g')],
-              ['Fat', withUnit(round1(macros.fat), 'g')],
-              ['Fiber', withUnit(round1(macros.fiber), 'g')],
-              ['Body fat', withUnit(valueAsOf(member, 'bf', key), '%')],
-            ]}
-          />
-        </div>
-
-        <ReportSection title="Goals">
-          <div className="grid gap-4 lg:grid-cols-2">
-            <GoalsTable title={`Week ${isoWeekNumber(key)}`} goals={resolveGoals(member, 'weekly', key)} />
-            <GoalsTable title={monthLabel(month)} goals={resolveGoals(member, 'monthly', month)} />
-          </div>
-        </ReportSection>
-
-        <ReportSection title="Fitness: daily activity">
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  {['Day', 'Strength', 'Cardio', 'Calories', 'Steps'].map((h) => (
-                    <th key={h} scope="col" className={TH}>
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {DAY_INDEXES.map((d) => {
-                  const f = week.fitness[d]
-                  return (
-                    <tr key={d}>
-                      <th scope="row" className={`${TD} text-left font-medium`}>
-                        {DAY_LONG[d - 1]}
-                      </th>
-                      <td className={TD}>{f?.type || '—'}</td>
-                      <td className={TD}>{f?.cardio.map((x) => x.activity).filter(Boolean).join(', ') || '—'}</td>
-                      <td className={TD}>{f?.burn || '—'}</td>
-                      <td className={TD}>{f?.steps ? formatNumber(num(f.steps), 0) : '—'}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        </ReportSection>
-
-        <ReportSection title="Nutrition: daily totals">
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  {['Day', 'Calories', 'Protein', 'Carbs', 'Fat', 'Fiber'].map((h) => (
-                    <th key={h} scope="col" className={TH}>
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {DAY_INDEXES.map((d) => {
-                  const m = dayMacros(week.nutrition[d])
-                  return (
-                    <tr key={d}>
-                      <th scope="row" className={`${TD} text-left font-medium`}>
-                        {DAY_LONG[d - 1]}
-                      </th>
-                      <td className={TD}>{formatNumber(round1(m.cal))}</td>
-                      <td className={TD}>{formatNumber(round1(m.pro))} g</td>
-                      <td className={TD}>{formatNumber(round1(m.carb))} g</td>
-                      <td className={TD}>{formatNumber(round1(m.fat))} g</td>
-                      <td className={TD}>{formatNumber(round1(m.fiber))} g</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        </ReportSection>
-
-        <ReportSection title="Supplements">
-          <SupplementsTable member={member} week={week} />
-        </ReportSection>
-
-        <ReportSection title="Physique">
-          <Boxes
-            items={[
-              ['Weight', withUnit(valueAsOf(member, 'weight', key), 'kg')],
-              ['BP', physique.bp || '—'],
-              ['BMI', physique.bmi || '—'],
-              ['Body fat', withUnit(valueAsOf(member, 'bf', key), '%')],
-              ['Lean mass', physique.lean ? `${physique.lean} kg` : '—'],
-              ['Chest', cm(physique.chest)],
-              ['Arm L / R', pair(physique.armL, physique.armR)],
-              ['Forearm L / R', pair(physique.foreL, physique.foreR)],
-              ['Abdomen', cm(physique.abd)],
-              ['Waist', cm(physique.waist)],
-              ['Hip', cm(physique.hip)],
-              ['Thigh L / R', pair(physique.thighL, physique.thighR)],
-              ['Calf L / R', pair(physique.calfL, physique.calfR)],
-              ['Neck', cm(physique.neck)],
-            ]}
-          />
-        </ReportSection>
-
-        <ReportSection title="Fitness test">
-          <Boxes
-            items={[
-              ['Test date', test?.date || '—'],
-              ['Resting HR', test?.rhr || '—'],
-              ['BP', test?.bp || '—'],
-              ['Rockport time', test?.rockTime || '—'],
-              ['VO2max', test?.vo2 || '—'],
-              ['YMCA HR', test?.stepHr || '—'],
-              ['Weight / body fat', test ? `${test.weight || '—'} kg / ${test.bf || '—'}%` : '—'],
-              ['Sit & reach', test?.sit || '—'],
-            ]}
-          />
-          <TestResults test={test} />
-        </ReportSection>
-
-        <ReportSection title="Fitness test progress photos">
-          <div className="grid grid-cols-4 gap-2">
-            {TEST_PHOTO_SLOTS.map(({ id, label }) => (
-              <ReportPhoto key={id} label={label} photo={test?.photos[id]} />
-            ))}
-          </div>
-        </ReportSection>
-
-        <ReportSection title="Body profiles">
-          <div className="grid grid-cols-4 gap-2">
-            {BODY_SLOTS.map(({ id, label }) => (
-              <ReportPhoto key={id} label={label} photo={week.photos[id]} />
-            ))}
-          </div>
-        </ReportSection>
-
-        <ReportSection title="Face profiles">
-          <div className="grid grid-cols-4 gap-2">
-            {FACE_SLOTS.map(({ id, label }) => (
-              <ReportPhoto key={id} label={label} photo={week.photos[id]} />
-            ))}
-          </div>
-        </ReportSection>
-
-        <ReportSection title="Instagram">
-          <Boxes
-            items={INSTAGRAM_FIELDS.map(({ key: k, label, unit }) => [
-              label,
-              week.instagram[k] ? `${week.instagram[k]}${unit}` : '—',
-            ])}
-          />
-          <div className="mt-2 grid grid-cols-3 gap-2">
-            {CONTENT_SLOTS.map(({ id, label }) => (
-              <ReportPhoto key={id} label={label} aspect="aspect-[4/5]" photo={week.content[id]?.photo} />
-            ))}
-          </div>
-        </ReportSection>
-
-        <ReportSection title="Performance graphs">
-          <div className="grid gap-2 md:grid-cols-2 print:grid-cols-2">
-            <LineTrendChart theme="paper" height={140} title="Weight" subtitle="By week, kg" unit="kg" data={timeline} series={[{ key: 'weight', name: 'Weight' }]} />
-            <LineTrendChart theme="paper" height={140} title="Body fat" subtitle="By week, %" unit="%" data={timeline} series={[{ key: 'bf', name: 'Body fat' }]} />
-            <LineTrendChart
-              theme="paper"
-              height={148}
-              title="Measurements"
-              subtitle="By week, cm"
-              unit="cm"
-              data={timeline}
-              series={[
-                { key: 'waist', name: 'Waist', slot: 0 },
-                { key: 'hip', name: 'Hip', slot: 1 },
-                { key: 'chest', name: 'Chest', slot: 2 },
-                { key: 'neck', name: 'Neck', slot: 3 },
-              ]}
-            />
-            <DailyBarChart theme="paper" height={148} title="Calories burned" subtitle="Daily, kcal" unit="kcal" data={days} series={[{ key: 'burn', name: 'Calories burned' }]} />
-            <DailyBarChart theme="paper" height={148} title="Calories intake" subtitle="Daily, kcal" unit="kcal" data={days} series={[{ key: 'cal', name: 'Calories' }]} />
-            <DailyBarChart theme="paper" height={148} title="Protein" subtitle="Daily, grams" unit="g" data={days} series={[{ key: 'pro', name: 'Protein' }]} />
-            <DailyBarChart
-              theme="paper"
-              height={148}
-              title="Macro pattern"
-              subtitle="Daily carbs, fat and fiber, grams"
-              unit="g"
-              data={days}
-              series={[
-                { key: 'carb', name: 'Carbs', slot: 0 },
-                { key: 'fat', name: 'Fat', slot: 1 },
-                { key: 'fiber', name: 'Fiber', slot: 2 },
-              ]}
-            />
-            <DailyBarChart theme="paper" height={148} title="Cardio minutes" subtitle="Daily total" unit="min" data={days} series={[{ key: 'cardio', name: 'Cardio' }]} />
-          </div>
-        </ReportSection>
-
-        <footer className="mt-6 text-center text-[11px] text-[#5d666d]">
-          Private weekly progress report. Prepared for nutritionist, model mentor and performance trainer.
+      <article
+        className="report-paper rounded-3xl p-4 shadow-[0_30px_80px_-30px_rgb(0_0_0/0.6)] md:p-7"
+        style={{ background: C.page, color: C.text }}
+      >
+        {kind === 'weekly' ? <WeeklyReport member={member} weekKey={key} week={week} /> : <MonthlyReport member={member} month={month} />}
+        <footer className="mt-8 border-t pt-3 text-center text-[10px]" style={{ borderColor: C.line, color: C.muted }}>
+          Fit Track · Personal performance report for {member.name} · Prepared for coach, nutritionist and client review
         </footer>
       </article>
     </>

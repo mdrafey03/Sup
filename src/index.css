@@ -1,15 +1,15 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/nunito";
 @import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/montserrat";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-heading: 'Nunito Variable', ui-rounded, ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Nunito Variable', ui-rounded, ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Montserrat Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Montserrat Variable', ui-sans-serif, system-ui, sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -59,11 +59,11 @@
   --grad-to: #f7ee9f;
   --tg-from: #c2392f;
   --tg-to: #c75c12;
-  --background: #fdf0e6;
-  --background-2: #fffaf3;
+  --background: #f8f3ee;
+  --background-2: #fffdfa;
   --foreground: #2a1410;
-  --card: rgb(255 255 255 / 0.6);
-  --card-solid: #fffaf5;
+  --card: rgb(255 255 255 / 0.72);
+  --card-solid: #fffdfa;
   --card-foreground: #2a1410;
   --popover: rgb(255 251 247 / 0.92);
   --popover-foreground: #2a1410;
@@ -90,13 +90,13 @@
   --glass-highlight: rgb(255 255 255 / 0.9);
   --glass-shadow: 0 1px 2px rgb(60 24 16 / 0.05), 0 14px 34px -14px rgb(120 40 20 / 0.18);
   --glass-blur: 18px;
-  --orb-1: #ffb3a1;
-  --orb-2: #fde68a;
-  --orb-3: #fbc9a0;
-  --orb-4: #fff1b5;
-  --orb-opacity: 0.85;
+  --orb-1: #ffc2b3;
+  --orb-2: #fbe7b0;
+  --orb-3: #f9d2b8;
+  --orb-4: #fff3cc;
+  --orb-opacity: 0.5;
   --grid-line: rgb(42 20 16 / 0.045);
-  --grain-opacity: 0.05;
+  --grain-opacity: 0.025;
   color-scheme: light;
 }
 
@@ -164,7 +164,7 @@
   h2,
   h3 {
     font-family: var(--font-display);
-    letter-spacing: -0.015em;
+    letter-spacing: -0.025em;
   }
 
   ::selection {
@@ -510,8 +510,9 @@
 }
 
 @media print {
+  /* The report is a dark sheet edge to edge; its own padding replaces the page margin. */
   @page {
-    margin: 12mm;
+    margin: 0;
   }
 
   /* Without this the dark colour scheme paints the page margins black. */
@@ -527,7 +528,7 @@
 
   html,
   body {
-    background: #fff !important;
+    background: #120c0b !important;
   }
 
   .no-print,
@@ -543,10 +544,9 @@
   }
 
   .report-paper {
-    background: #fff !important;
     border: 0 !important;
     box-shadow: none !important;
-    padding: 0 !important;
+    padding: 10mm !important;
     border-radius: 0 !important;
   }
 

@@ -14,18 +14,38 @@ export interface PhotoRef {
   size: number
 }
 
+/** One set. Strength uses weight and reps; cardio uses distance and time. */
 export interface SetEntry {
   w: string
   r: string
+  /** Cardio distance, km. */
+  d?: string
+  /** Cardio time, minutes. */
+  t?: string
 }
 
-export const SETS_PER_EXERCISE = 6
+/** Sets a new exercise starts with. More can be added, without limit. */
+export const STARTER_SETS = 3
+/** The v14 tracker always stored six sets. */
+export const LEGACY_SETS = 6
+
+export type ExerciseKind = 'strength' | 'cardio'
 
 export interface Exercise {
   id: string
   name: string
   sets: SetEntry[]
+  /** Missing means strength. Cardio exercises (a run inside the session) log km and minutes. */
+  kind?: ExerciseKind
+  /**
+   * Superset link. Exercises sharing a group are done back to back, round by round,
+   * sit next to each other in the list and always have the same number of sets (rounds).
+   */
+  group?: string
 }
+
+/** How many exercises one superset can hold. */
+export const SUPERSET_MAX = 4
 
 export interface CardioEntry {
   id: string
@@ -67,9 +87,10 @@ export interface FoodItem {
 }
 
 export const SUPPLEMENT_SLOTS = [
-  { id: 'breakfast', label: 'Breakfast' },
-  { id: 'lunch', label: 'Lunch' },
-  { id: 'dinner', label: 'Dinner' },
+  { id: 'preBreakfast', label: 'Pre-breakfast', short: 'PB' },
+  { id: 'breakfast', label: 'Breakfast', short: 'B' },
+  { id: 'lunch', label: 'Lunch', short: 'L' },
+  { id: 'dinner', label: 'Dinner', short: 'D' },
 ] as const
 
 export type SupplementSlot = (typeof SUPPLEMENT_SLOTS)[number]['id']
@@ -126,7 +147,18 @@ export const FACE_SLOTS = [
   { id: 'faceRight', label: 'Right face selfie' },
 ] as const
 
+/** The three weekly Instagram screenshots, in page order. */
 export const CONTENT_SLOTS = [
+  { id: 'content2', label: 'Instagram front page' },
+  { id: 'dashboard', label: 'Professional dashboard' },
+  { id: 'content3', label: 'Content' },
+] as const
+
+/** A slot from before the Instagram page was reorganised; shown only where it holds a photo. */
+export const RETIRED_CONTENT_SLOT = { id: 'content1', label: 'Front profile / look (earlier slot)' } as const
+
+/** The slots the v14 tracker had, for importing its backups. */
+export const LEGACY_CONTENT_SLOTS = [
   { id: 'content1', label: 'Front profile / look' },
   { id: 'content2', label: 'Main Instagram page' },
   { id: 'content3', label: 'Additional weekly post' },
@@ -140,7 +172,9 @@ export const TEST_PHOTO_SLOTS = [
 ] as const
 
 export type BodySlot = (typeof BODY_SLOTS)[number]['id'] | (typeof FACE_SLOTS)[number]['id']
-export type ContentSlotId = (typeof CONTENT_SLOTS)[number]['id']
+export type ContentSlotId =
+  | (typeof CONTENT_SLOTS)[number]['id']
+  | (typeof LEGACY_CONTENT_SLOTS)[number]['id']
 export type TestPhotoSlot = (typeof TEST_PHOTO_SLOTS)[number]['id']
 
 export interface ContentSlot {
@@ -148,16 +182,19 @@ export interface ContentSlot {
   caption: string
 }
 
+/** `reach` keeps its old key: Instagram now calls accounts reached “viewers”. */
 export const INSTAGRAM_FIELDS = [
   { key: 'followers', label: 'Followers', unit: '' },
-  { key: 'reach', label: 'Accounts reached', unit: '' },
+  { key: 'views', label: 'Views', unit: '' },
+  { key: 'reach', label: 'Viewers', unit: '' },
   { key: 'visits', label: 'Profile visits', unit: '' },
-  { key: 'count', label: 'Content published', unit: '' },
-  { key: 'eng', label: 'Engagement', unit: '%' },
+  { key: 'reels', label: 'Reels this week', unit: '' },
+  { key: 'stories', label: 'Stories this week', unit: '' },
 ] as const
 
 export type InstagramKey = (typeof INSTAGRAM_FIELDS)[number]['key']
-export type InstagramWeek = Partial<Record<InstagramKey | 'notes', string>>
+/** `count` and `eng` are older fields, kept so earlier weeks and v14 imports keep their values. */
+export type InstagramWeek = Partial<Record<InstagramKey | 'count' | 'eng' | 'notes', string>>
 
 export interface WeekData {
   fitness: Partial<Record<DayIndex, FitnessDay>>

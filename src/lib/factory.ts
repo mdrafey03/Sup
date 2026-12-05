@@ -10,14 +10,22 @@ import type {
   SupplementColumn,
   WeekData,
 } from './types'
-import { SETS_PER_EXERCISE } from './types'
+import { STARTER_SETS, type ExerciseKind, type SetEntry } from './types'
 
 export const newId = () => crypto.randomUUID()
 
-export const blankExercise = (): Exercise => ({
+export const blankSet = (): SetEntry => ({ w: '', r: '' })
+
+export const blankExercise = ({
+  kind = 'strength',
+  group,
+  sets = STARTER_SETS,
+}: { kind?: ExerciseKind; group?: string; sets?: number } = {}): Exercise => ({
   id: newId(),
   name: '',
-  sets: Array.from({ length: SETS_PER_EXERCISE }, () => ({ w: '', r: '' })),
+  sets: Array.from({ length: sets }, blankSet),
+  ...(kind === 'cardio' ? { kind } : {}),
+  ...(group ? { group } : {}),
 })
 
 export const blankCardio = (): CardioEntry => ({

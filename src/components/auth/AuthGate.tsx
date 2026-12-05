@@ -142,8 +142,24 @@ function Gate({ children }: { children: ReactNode }) {
   )
 }
 
+/**
+ * Local previews only: `npm run dev` with VITE_AUTH_BYPASS=1 in `.env.development.local`
+ * (git-ignored) skips sign-in. `import.meta.env.DEV` is false in every published build,
+ * so this branch is removed from the live site entirely.
+ */
+const DEV_BYPASS = import.meta.env.DEV && import.meta.env.VITE_AUTH_BYPASS === '1'
+
 /** Nothing in the hub renders until the owner has signed in with Clerk. */
 export function AuthGate({ children }: { children: ReactNode }) {
+  if (DEV_BYPASS && PUBLISHABLE_KEY) {
+    // Still inside Clerk, so the account button in the top bar can render.
+    return (
+      <ClerkProvider publishableKey={PUBLISHABLE_KEY} appearance={appearance}>
+        {children}
+      </ClerkProvider>
+    )
+  }
+
   if (!PUBLISHABLE_KEY) {
     return (
       <Screen>

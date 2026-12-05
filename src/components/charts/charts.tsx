@@ -50,7 +50,21 @@ const THEMES = {
     accent: '#c2392f',
     series: ['#c2392f', '#1d6fd1', '#0f8a6a', '#7c4dd6', '#a8750f'],
   },
+  /** The weekly and monthly report: a dark sheet, sized for A4 like paper. */
+  report: {
+    surface: '#1b1412',
+    grid: 'rgba(255,255,255,0.08)',
+    axis: '#bfa69d',
+    text: '#fbeee8',
+    muted: '#bfa69d',
+    tooltip: '#1b1412',
+    accent: '#ff7a66',
+    series: ['#ff7a66', '#5aa9ff', '#3fd0a4', '#b79cff', '#f5c451'],
+  },
 } as const
+
+/** Charts drawn at a fixed size for a printed sheet. */
+const isSheet = (theme: ChartTheme) => theme === 'paper' || theme === 'report'
 
 export type ChartTheme = keyof typeof THEMES
 
@@ -174,15 +188,29 @@ function ChartFrame({
       className={
         theme === 'paper'
           ? 'chart-frame m-0 rounded-lg border border-[#dfe2dc] bg-white p-3'
-          : 'chart-frame glass spotlight m-0 rounded-2xl p-4'
+          : theme === 'report'
+            ? 'chart-frame m-0 rounded-xl border border-white/8 bg-[#1b1412] p-3'
+            : 'chart-frame glass spotlight m-0 rounded-2xl p-4'
       }
     >
       <figcaption className="mb-3">
-        <div className={theme === 'paper' ? 'text-xs font-semibold text-[#101214]' : 'font-display text-sm font-extrabold'}>
+        <div
+          className={
+            theme === 'paper'
+              ? 'text-xs font-semibold text-[#101214]'
+              : theme === 'report'
+                ? 'text-xs font-bold text-[#fbeee8]'
+                : 'font-display text-sm font-extrabold'
+          }
+        >
           {title}
         </div>
         {subtitle && (
-          <div className={theme === 'paper' ? 'text-[10px] text-[#5d666d]' : 'text-xs text-muted-foreground'}>
+          <div
+            className={
+              theme === 'paper' ? 'text-[10px] text-[#5d666d]' : theme === 'report' ? 'text-[10px] text-[#bfa69d]' : 'text-xs text-muted-foreground'
+            }
+          >
             {subtitle}
           </div>
         )}
@@ -219,7 +247,7 @@ function ChartArea({
   height: number
   children: ReactElement<{ width?: number; height?: number }>
 }) {
-  if (theme === 'paper') {
+  if (isSheet(theme)) {
     return (
       <div className="fixed-chart">
         {cloneElement(children, { width: REPORT_CHART_WIDTH, height })}
@@ -274,14 +302,14 @@ export function LineTrendChart({
                 domain={['auto', 'auto']}
                 tickFormatter={tickFormatter(data, series)}
               />
-              {theme !== 'paper' && (
+              {!isSheet(theme) && (
                 <Tooltip
                   cursor={{ stroke: t.axis, strokeWidth: 1 }}
                   content={(props) => <ChartTooltip {...props} unit={unit} theme={theme} />}
                 />
               )}
               {series.map((s, i) => {
-                const color = single && theme !== 'paper' ? t.accent : t.series[s.slot ?? i]
+                const color = single && !isSheet(theme) ? t.accent : t.series[s.slot ?? i]
                 return (
                   <Line
                     key={s.key}
@@ -332,7 +360,7 @@ export function DailyBarChart({
               <CartesianGrid vertical={false} stroke={t.grid} />
               <XAxis dataKey={xKey} {...axisProps(theme)} />
               <YAxis {...axisProps(theme)} width={52} tickFormatter={tickFormatter(data, series)} />
-              {theme !== 'paper' && (
+              {!isSheet(theme) && (
                 <Tooltip
                   cursor={{ fill: t.grid, fillOpacity: 0.4 }}
                   content={(props) => <ChartTooltip {...props} unit={unit} theme={theme} />}
@@ -341,7 +369,7 @@ export function DailyBarChart({
               {typeof target === 'number' && <ReferenceLine y={target} stroke={t.axis} />}
               {series.map((s, i) => {
                 const color =
-                  series.length === 1 && theme !== 'paper' ? t.accent : t.series[s.slot ?? i]
+                  series.length === 1 && !isSheet(theme) ? t.accent : t.series[s.slot ?? i]
                 return (
                   <Bar
                     key={s.key}

@@ -1,11 +1,11 @@
-import { LineTrendChart } from '@/components/charts/charts'
+import { DailyBarChart, LineTrendChart } from '@/components/charts/charts'
 import { Field, TextAreaField } from '@/components/shared/fields'
 import { PageHeader, Panel, SectionHeading } from '@/components/shared/page'
 import { PhotoSlot } from '@/components/shared/PhotoSlot'
 import { isoWeekNumber } from '@/lib/dates'
 import { num } from '@/lib/metrics'
 import type { ContentSlotId, InstagramKey, PhotoRef } from '@/lib/types'
-import { CONTENT_SLOTS, INSTAGRAM_FIELDS } from '@/lib/types'
+import { CONTENT_SLOTS, INSTAGRAM_FIELDS, RETIRED_CONTENT_SLOT } from '@/lib/types'
 import { mutate, useMember, useSelectedWeek, useWeekData, weekDraft } from '@/store/hub'
 
 export function InstagramPage() {
@@ -30,15 +30,21 @@ export function InstagramPage() {
     .map((key) => ({
       label: `W${isoWeekNumber(key)}`,
       followers: num(member.weeks[key].instagram.followers),
+      views: num(member.weeks[key].instagram.views),
       reach: num(member.weeks[key].instagram.reach),
+      reels: num(member.weeks[key].instagram.reels),
+      stories: num(member.weeks[key].instagram.stories),
     }))
-    .filter((row) => row.followers !== null || row.reach !== null)
+    .filter((row) => Object.entries(row).some(([k, v]) => k !== 'label' && v !== null))
+
+  // A photo saved in the slot this page used to have stays visible rather than vanishing.
+  const slots = data.content[RETIRED_CONTENT_SLOT.id]?.photo ? [...CONTENT_SLOTS, RETIRED_CONTENT_SLOT] : CONTENT_SLOTS
 
   return (
     <>
-      <PageHeader eyebrow="Instagram" title="Weekly reach & content" description="Track this week's numbers and the posts that go with them." />
+      <PageHeader eyebrow="Instagram" title="Weekly reach & content" description="Track this week's numbers and the screenshots that go with them." />
 
-      <Panel className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+      <Panel className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {INSTAGRAM_FIELDS.map((field) => (
           <Field
             key={field.key}
@@ -52,9 +58,9 @@ export function InstagramPage() {
       </Panel>
 
       <section className="mt-8">
-        <SectionHeading title="Weekly photo & content slots" />
+        <SectionHeading title="Weekly screenshots" description="Instagram front page, the professional dashboard, and this week's content." />
         <div className="grid gap-4 sm:grid-cols-3">
-          {CONTENT_SLOTS.map(({ id, label }) => (
+          {slots.map(({ id, label }) => (
             <div key={id} className="flex flex-col gap-3">
               <PhotoSlot
                 label={label}
@@ -83,7 +89,24 @@ export function InstagramPage() {
         <SectionHeading title="Trends" />
         <div className="grid gap-3 lg:grid-cols-2">
           <LineTrendChart title="Followers" subtitle="By week" data={trend} series={[{ key: 'followers', name: 'Followers' }]} />
-          <LineTrendChart title="Accounts reached" subtitle="By week" data={trend} series={[{ key: 'reach', name: 'Reach' }]} />
+          <LineTrendChart
+            title="Views and viewers"
+            subtitle="By week"
+            data={trend}
+            series={[
+              { key: 'views', name: 'Views', slot: 0 },
+              { key: 'reach', name: 'Viewers', slot: 1 },
+            ]}
+          />
+          <DailyBarChart
+            title="Content published"
+            subtitle="Reels and stories, by week"
+            data={trend}
+            series={[
+              { key: 'reels', name: 'Reels', slot: 0 },
+              { key: 'stories', name: 'Stories', slot: 3 },
+            ]}
+          />
         </div>
       </section>
     </>

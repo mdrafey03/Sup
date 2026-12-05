@@ -58,6 +58,41 @@ export const weekBurn = (week: WeekData | undefined) =>
 export const weekSteps = (week: WeekData | undefined) =>
   DAY_INDEXES.reduce((sum, d) => sum + daySteps(week?.fitness[d]), 0)
 
+/** Cardio minutes: the cardio list plus cardio exercises done inside the strength session. */
+export function dayCardioMinutes(day: FitnessDay | undefined) {
+  if (!day) return 0
+  const listed = day.cardio.reduce((sum, x) => sum + (num(x.duration) ?? 0), 0)
+  const inSession = day.strength
+    .filter((x) => x.kind === 'cardio')
+    .reduce((sum, x) => sum + x.sets.reduce((s, set) => s + (num(set.t) ?? 0), 0), 0)
+  return listed + inSession
+}
+
+/** Kilometres covered, from both the cardio list and cardio inside the strength session. */
+export function dayDistance(day: FitnessDay | undefined) {
+  if (!day) return 0
+  const listed = day.cardio.reduce((sum, x) => sum + (num(x.distance) ?? 0), 0)
+  const inSession = day.strength
+    .filter((x) => x.kind === 'cardio')
+    .reduce((sum, x) => sum + x.sets.reduce((s, set) => s + (num(set.d) ?? 0), 0), 0)
+  return listed + inSession
+}
+
+/** Named exercises in the strength session (cardio ones included). */
+export const dayExercises = (day: FitnessDay | undefined) =>
+  day?.strength.filter((x) => x.name.trim()).length ?? 0
+
+/** Sets with something typed in them, across the strength session. */
+export const dayWorkingSets = (day: FitnessDay | undefined) =>
+  day?.strength.reduce(
+    (sum, x) => sum + x.sets.filter((s) => s.w.trim() || s.r.trim() || s.d?.trim() || s.t?.trim()).length,
+    0,
+  ) ?? 0
+
+/** Distinct supersets in the strength session. */
+export const daySupersets = (day: FitnessDay | undefined) =>
+  new Set(day?.strength.map((x) => x.group).filter(Boolean)).size
+
 export const hasTraining = (day: FitnessDay | undefined) =>
   Boolean(
     day &&

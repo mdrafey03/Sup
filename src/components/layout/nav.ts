@@ -26,7 +26,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/fitness-test', label: 'Fitness Test', icon: HeartPulse },
   { to: '/physique', label: 'Physique', icon: PersonStanding },
   { to: '/instagram', label: 'Instagram', icon: Camera },
-  { to: '/report', label: 'Weekly Report', icon: FileText },
+  { to: '/report', label: 'Reports', icon: FileText },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
 
