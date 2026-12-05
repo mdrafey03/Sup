@@ -34,7 +34,7 @@ npm run dev
 
 **https://rafeysupermodel.in**
 
-Every push to `main` runs the tests, builds, and publishes there through `.github/workflows/deploy.yml`, usually within two minutes. The old `pawankumar-bnb.github.io/test/` address redirects to it.
+Every push to `main` runs the tests, builds, and publishes there through `.github/workflows/deploy.yml`, usually within two minutes. The code lives at https://github.com/mdrafey03/Sup.
 
 ## Domain setup
 
@@ -46,7 +46,7 @@ The domain is registered at GoDaddy and set as the custom domain under **Setting
 | A | `@` | `185.199.109.153` |
 | A | `@` | `185.199.110.153` |
 | A | `@` | `185.199.111.153` |
-| CNAME | `www` | `pawankumar-bnb.github.io` |
+| CNAME | `www` | `mdrafey03.github.io` |
 
 Changing domain again needs no code change: the build uses relative paths and hash routes. Browser storage belongs to a web address, though, so saved data does not follow to a new domain. Download a backup on the old address and restore it on the new one.
 
