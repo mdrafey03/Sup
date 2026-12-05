@@ -1,5 +1,5 @@
-import { ClerkFailed, ClerkProvider, SignIn, useAuth } from '@clerk/react'
-import type { ReactNode } from 'react'
+import { ClerkFailed, ClerkProvider, SignIn, useAuth, useClerk, useUser } from '@clerk/react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Ambient } from '@/components/brand/Ambient'
 import { LogoMark, Wordmark } from '@/components/brand/Logo'
 import { Button } from '@/components/ui/button'
@@ -56,10 +56,63 @@ function Message({ title, body, retry }: { title: string; body: string; retry?: 
   )
 }
 
+/**
+ * SHA-256 of the one email allowed in, lower-cased. Stored as a hash so the address itself
+ * is not published in this public repository. The Clerk allowlist is the server-side lock;
+ * this check makes sure any other account that does sign in sees nothing.
+ */
+const OWNER_EMAIL_SHA256 = '4d75e08d2531e2b0d8c767b8f1386743288fd1b66431884c5006121baa3963b9'
+
+async function sha256Hex(text: string) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+/** Lets only the owner's verified email through; anyone else is told and can sign out. */
+function OwnerOnly({ children }: { children: ReactNode }) {
+  const { user } = useUser()
+  const { signOut } = useClerk()
+  const [allowed, setAllowed] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    if (!user) return
+    let cancelled = false
+    const verified = user.emailAddresses
+      .filter((e) => e.verification?.status === 'verified')
+      .map((e) => e.emailAddress.trim().toLowerCase())
+    void Promise.all(verified.map(sha256Hex)).then((hashes) => {
+      if (!cancelled) setAllowed(hashes.includes(OWNER_EMAIL_SHA256))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [user])
+
+  if (allowed) return <>{children}</>
+
+  return (
+    <Screen>
+      {allowed === false ? (
+        <div className="max-w-sm text-center" role="alert">
+          <h1 className="font-display text-2xl font-bold uppercase">Not allowed</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            This hub is private. The account you signed in with doesn't have access.
+          </p>
+          <Button className="mt-4" onClick={() => void signOut()}>
+            Sign out
+          </Button>
+        </div>
+      ) : (
+        <Message title="Checking access" body="One moment." />
+      )}
+    </Screen>
+  )
+}
+
 function Gate({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn } = useAuth()
 
-  if (isSignedIn) return <>{children}</>
+  if (isSignedIn) return <OwnerOnly>{children}</OwnerOnly>
 
   return (
     <Screen>
