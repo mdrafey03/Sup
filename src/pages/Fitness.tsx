@@ -205,15 +205,7 @@ export function FitnessPage() {
       </Panel>
 
       <section className="mt-8">
-        <SectionHeading
-          title="Strength session"
-          actions={
-            <Button onClick={() => addTo('strength')}>
-              <Plus aria-hidden />
-              Add exercise
-            </Button>
-          }
-        />
+        <SectionHeading title="Strength session" />
         {fitness?.strength.length ? (
           <div className="flex flex-col gap-3">
             {fitness.strength.map((exercise, i) => (
@@ -223,18 +215,15 @@ export function FitnessPage() {
         ) : (
           <EmptyState title="No exercises logged" description="Add your first exercise for this day." />
         )}
+        {/* Below the list, so the next exercise can be added right after filling one in. */}
+        <Button className="mt-3" onClick={() => addTo('strength')}>
+          <Plus aria-hidden />
+          Add exercise
+        </Button>
       </section>
 
       <section className="mt-8">
-        <SectionHeading
-          title="Endurance / cardio"
-          actions={
-            <Button variant="outline" onClick={() => addTo('cardio')}>
-              <Plus aria-hidden />
-              Add cardio
-            </Button>
-          }
-        />
+        <SectionHeading title="Endurance / cardio" />
         {fitness?.cardio.length ? (
           <Panel className="flex flex-col gap-3 md:gap-2">
             <div className={`${CARDIO_GRID} hidden text-[11px] text-muted-foreground md:grid`} aria-hidden>
@@ -253,6 +242,10 @@ export function FitnessPage() {
         ) : (
           <EmptyState title="No cardio logged" description="Add a run, ride or row." />
         )}
+        <Button variant="outline" className="mt-3" onClick={() => addTo('cardio')}>
+          <Plus aria-hidden />
+          Add cardio
+        </Button>
       </section>
 
       <section className="mt-8">
