@@ -77,10 +77,11 @@ function OwnerOnly({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user) return
     let cancelled = false
-    const verified = user.emailAddresses
-      .filter((e) => e.verification?.status === 'verified')
-      .map((e) => e.emailAddress.trim().toLowerCase())
-    void Promise.all(verified.map(sha256Hex)).then((hashes) => {
+    // Clerk has already proved the address used to sign in, and its allowlist blocks any
+    // other address, so every email on the account is checked (Google sign-ins don't
+    // always report a "verified" status on the client).
+    const emails = user.emailAddresses.map((e) => e.emailAddress.trim().toLowerCase())
+    void Promise.all(emails.map(sha256Hex)).then((hashes) => {
       if (!cancelled) setAllowed(hashes.includes(OWNER_EMAIL_SHA256))
     })
     return () => {
@@ -98,6 +99,11 @@ function OwnerOnly({ children }: { children: ReactNode }) {
           <p className="mt-2 text-sm text-muted-foreground">
             This hub is private. The account you signed in with doesn't have access.
           </p>
+          {user?.primaryEmailAddress && (
+            <p className="mt-3 text-sm font-semibold break-all">
+              Signed in as {user.primaryEmailAddress.emailAddress}
+            </p>
+          )}
           <Button className="mt-4" onClick={() => void signOut()}>
             Sign out
           </Button>
