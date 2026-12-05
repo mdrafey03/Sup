@@ -1,6 +1,7 @@
 import { CalendarCheck, Check, ChevronLeft, ChevronRight, CircleAlert, CloudAlert, CloudCheck, CloudOff, LoaderCircle, Menu } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useEffect, useState } from 'react'
+import { UserButton } from '@clerk/react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { toast } from 'sonner'
 import { Ambient } from '@/components/brand/Ambient'
@@ -153,6 +154,7 @@ function Sidebar() {
             <div className="text-[11px] leading-tight text-muted-foreground">Built for the runway</div>
           </div>
           <ThemeToggle />
+          <UserButton />
         </div>
       </div>
     </aside>
@@ -288,6 +290,9 @@ export function AppShell() {
             <div className="flex items-center gap-1">
               <SaveStatus />
               <ThemeToggle className="lg:hidden" />
+              <span className="flex lg:hidden">
+                <UserButton />
+              </span>
             </div>
           </div>
         </div>
