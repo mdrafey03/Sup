@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+/// <reference types="vite-plugin-pwa/client" />
 
 interface ImportMetaEnv {
   /** The Fit Track sync Worker, e.g. https://fittrack-sync.example.workers.dev */
