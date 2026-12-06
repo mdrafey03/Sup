@@ -8,6 +8,8 @@ export default defineConfig({
   // Relative asset paths + hash routing: the same build runs on a GitHub Pages
   // sub-path today and on a custom domain later, with no code change.
   base: './',
+  // Shown in Settings, so it's easy to tell whether a phone is on the latest version.
+  define: { __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
   plugins: [
     react(),
     tailwindcss(),

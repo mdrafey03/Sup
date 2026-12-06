@@ -1,6 +1,9 @@
 /// <reference types="vite/client" />
 /// <reference types="vite-plugin-pwa/client" />
 
+/** When this copy of the app was built, set by vite.config.ts. */
+declare const __BUILD_TIME__: string
+
 interface ImportMetaEnv {
   /** The Fit Track sync Worker, e.g. https://fittrack-sync.example.workers.dev */
   readonly VITE_SYNC_URL?: string

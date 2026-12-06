@@ -341,6 +341,8 @@ export interface WhoopLink {
   needsReconnect?: boolean
   /** Approved before steps and calories were added: reconnect to bring those in too. */
   missingCycles?: boolean
+  /** What the last sync received, so it's visible when something doesn't come through. */
+  lastReport?: { days: number; sleep: number; steps: number; burn: number; latest: string | null }
 }
 
 export interface Member {

@@ -289,7 +289,11 @@ function DataPanel() {
 export function SettingsPage() {
   return (
     <>
-      <PageHeader eyebrow="Settings" title="Profile & data" />
+      <PageHeader
+        eyebrow="Settings"
+        title="Profile & data"
+        description={`App version: ${new Date(__BUILD_TIME__).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}
+      />
       <SyncPanel />
       <Profile />
       <Devices />

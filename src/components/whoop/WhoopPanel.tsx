@@ -22,6 +22,13 @@ export async function syncWhoop(memberId: string, { quiet = false } = {}) {
       member.whoop.lastSync = new Date().toISOString()
       member.whoop.needsReconnect = false
       member.whoop.missingCycles = cycles === false
+      member.whoop.lastReport = {
+        days: days.length,
+        sleep: days.filter((d) => d.sleep).length,
+        steps: days.filter((d) => d.steps).length,
+        burn: days.filter((d) => d.burn).length,
+        latest: days.at(-1)?.date ?? null,
+      }
       if (name) member.whoop.name = name
     })
     if (!quiet) toast.success(changed ? `WHOOP synced: ${days.length} days updated` : 'WHOOP is up to date')
@@ -151,6 +158,14 @@ export function WhoopPanel({ memberId, isClient = false }: { memberId: string; i
                       ? `Send ${firstName} the approval link. They sign in to WHOOP and tap Allow; then press Sync.`
                       : 'Approve Fit Track in the WHOOP tab that opened, then press Sync.'}
           </p>
+          {link?.lastReport && (
+            <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+              Last sync received {link.lastReport.days} days
+              {link.lastReport.latest ? ` (up to ${link.lastReport.latest})` : ''}: sleep on {link.lastReport.sleep}, steps on{' '}
+              {link.lastReport.steps}, calories on {link.lastReport.burn}.
+              {link.missingCycles ? ' Steps and calories need a reconnect.' : ''}
+            </p>
+          )}
         </div>
       </div>
       {syncOn && (
