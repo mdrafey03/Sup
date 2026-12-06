@@ -1,5 +1,6 @@
 import {
   Camera,
+  ClipboardList,
   Dumbbell,
   FileText,
   HeartPulse,
@@ -17,7 +18,7 @@ export interface NavItem {
   label: string
   short?: string
   icon: LucideIcon
-  group: 'daily' | 'measure' | 'share' | 'app'
+  group: 'daily' | 'measure' | 'share' | 'coach' | 'app'
 }
 
 /**
@@ -34,6 +35,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/goals', label: 'Goals', icon: Target, group: 'measure' },
   { to: '/instagram', label: 'Instagram', icon: Camera, group: 'share' },
   { to: '/report', label: 'Reports', icon: FileText, group: 'share' },
+  { to: '/coach', label: 'Coach', icon: ClipboardList, group: 'coach' },
   { to: '/settings', label: 'Settings', icon: Settings, group: 'app' },
 ]
 
@@ -41,6 +43,7 @@ export const NAV_GROUPS: { id: NavItem['group']; label: string }[] = [
   { id: 'daily', label: 'Daily' },
   { id: 'measure', label: 'Measure' },
   { id: 'share', label: 'Share' },
+  { id: 'coach', label: 'Coach' },
   { id: 'app', label: 'App' },
 ]
 
