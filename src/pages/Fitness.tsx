@@ -579,6 +579,14 @@ export function FitnessPage() {
           value={fitness?.notes ?? ''}
           onChange={(v) => setField('notes', v)}
         />
+        {(fitness?.recovery || fitness?.hrv) && (
+          <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-3">
+            From WHOOP:{' '}
+            <span className="font-semibold text-foreground">
+              {[fitness.recovery && `${fitness.recovery}% recovery`, fitness.hrv && `HRV ${fitness.hrv} ms`].filter(Boolean).join(' · ')}
+            </span>
+          </p>
+        )}
       </Panel>
 
       <section className="mt-8">

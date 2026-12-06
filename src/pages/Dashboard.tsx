@@ -205,7 +205,7 @@ function RecoveryStrip() {
     t === 'new' ? '' : t === 'steady' ? 'usual' : (t === 'above usual') !== lowerIsBetter ? 'above usual' : 'below usual'
   return (
     <section aria-label="Recovery" className="glass mb-8 flex flex-col gap-3 rounded-3xl p-4 sm:flex-row sm:items-center sm:gap-6 md:px-6">
-      <div className="flex items-center gap-6">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div className="flex items-center gap-2.5">
           <BedDouble className="size-5 text-cardio" aria-hidden />
           <div>
@@ -224,6 +224,23 @@ function RecoveryStrip() {
             </div>
           </div>
         </div>
+        {r.recoveryScore !== null && (
+          <div className="flex items-center gap-2.5">
+            <ProgressRing
+              value={r.recoveryScore}
+              size={44}
+              stroke={5}
+              label="Recovery"
+              color={r.recoveryScore >= 67 ? 'var(--success)' : r.recoveryScore >= 34 ? 'var(--warning)' : 'var(--destructive)'}
+            >
+              <span className="text-[11px] font-black tabular-nums">{r.recoveryScore}</span>
+            </ProgressRing>
+            <div>
+              <div className="font-display text-xl leading-none font-black tabular-nums">{r.recoveryScore}%</div>
+              <div className="text-[11px] text-muted-foreground">recovery{r.hrv !== null ? ` · HRV ${r.hrv} ms` : ''}</div>
+            </div>
+          </div>
+        )}
       </div>
       <p className="text-sm font-semibold sm:ml-auto sm:text-right">{r.note}</p>
     </section>

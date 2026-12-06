@@ -199,6 +199,10 @@ export interface Recovery {
   rhr7: number | null
   sleepTrend: TrendWord
   rhrTrend: TrendWord
+  /** WHOOP recovery score this morning, 0–100, when a band is linked. */
+  recoveryScore: number | null
+  /** WHOOP heart-rate variability this morning, ms. */
+  hrv: number | null
   /** One line on how recovered you look against your own usual. */
   note: string
 }
@@ -219,10 +223,17 @@ export function recovery(member: Member, today = new Date()): Recovery {
   const rhrTrend: TrendWord =
     rhr === null || rhr28 === null ? 'new' : rhr > rhr28 * 1.03 ? 'above usual' : rhr < rhr28 * 0.97 ? 'below usual' : 'steady'
   const sleepTrend = trendWord(sleep, sleep28)
+  const todayFitness = member.weeks[weekKeyOf(today)]?.fitness[dayIndexOf(today)]
+  const recoveryScore = num(todayFitness?.recovery)
+  const hrv = num(todayFitness?.hrv)
   const note =
     sleep === null && rhr === null
       ? 'Log last night’s sleep and this morning’s resting heart rate.'
-      : rhrTrend === 'above usual' && (sleep ?? 8) < 7
+      : recoveryScore !== null && recoveryScore < 34
+        ? 'Low recovery today: train light and prioritise sleep.'
+        : recoveryScore !== null && recoveryScore >= 67 && rhrTrend !== 'above usual'
+          ? 'High recovery: a good day to push hard.'
+          : rhrTrend === 'above usual' && (sleep ?? 8) < 7
         ? 'Heart rate up and sleep short: keep today lighter.'
         : rhrTrend === 'above usual'
           ? 'Resting heart rate above your usual: watch recovery today.'
@@ -236,6 +247,8 @@ export function recovery(member: Member, today = new Date()): Recovery {
     rhr7: rhr7 === null ? null : Math.round(rhr7),
     sleepTrend,
     rhrTrend,
+    recoveryScore,
+    hrv,
     note,
   }
 }

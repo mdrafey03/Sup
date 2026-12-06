@@ -505,7 +505,7 @@ function WeeklyReport({ member, weekKey, week }: { member: Member; weekKey: stri
       </Section>
 
       <Section title="Training, day by day" color={C.fitness}>
-        <Table head={['Day', 'Focus', 'Exercises', 'Sets', 'Supersets', 'Cardio', 'Burn', 'Steps', 'Sleep', 'RHR']}>
+        <Table head={['Day', 'Focus', 'Exercises', 'Sets', 'Supersets', 'Cardio', 'Burn', 'Steps', 'Sleep', 'RHR', 'Recovery']}>
           {DAY_INDEXES.map((d) => {
             const f = week.fitness[d]
             const trained = t.daily[d - 1].trained
@@ -529,6 +529,10 @@ function WeeklyReport({ member, weekKey, week }: { member: Member; weekKey: stri
                 <td className={TD}>{f?.steps ? formatNumber(num(f.steps), 0) : '—'}</td>
                 <td className={TD}>{t.daily[d - 1].sleep === null ? '—' : `${formatNumber(t.daily[d - 1].sleep)} h`}</td>
                 <td className={TD}>{t.daily[d - 1].rhr ?? '—'}</td>
+                <td className={TD}>
+                  {f?.recovery ? `${f.recovery}%` : '—'}
+                  {f?.hrv ? <span style={{ color: C.muted }}>{` · HRV ${f.hrv}`}</span> : null}
+                </td>
               </tr>
             )
           })}
