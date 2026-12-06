@@ -1,4 +1,4 @@
-import { ArrowRight, CircleCheck, CircleDashed, Cloud, Dumbbell, KeyRound, PartyPopper, Sparkles, Target, Utensils, X } from 'lucide-react'
+import { ArrowRight, CircleCheck, CircleDashed, Cloud, Dumbbell, KeyRound, Minus, PartyPopper, PersonStanding, Sparkles, Target, TrendingDown, TrendingUp, Utensils, X, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { LogoMark } from '@/components/brand/Logo'
@@ -25,6 +25,7 @@ import {
   weekRangeLabel,
 } from '@/lib/dates'
 import { reportReadiness, smartFocus } from '@/lib/focus'
+import { bodyHero, fuelHero, trainHero, type HeroMetric, type TrendWord } from '@/lib/insights'
 import { overallScore, resolveGoals, type ResolvedGoal } from '@/lib/goals'
 import {
   dayBurn,
@@ -142,6 +143,60 @@ function SyncNudge() {
   )
 }
 
+const TREND_TEXT: Record<'activity' | 'body', Record<TrendWord, string>> = {
+  activity: { 'above usual': 'Above your usual', steady: 'Steady with your usual', 'below usual': 'Below your usual', new: 'Building your baseline' },
+  body: { 'above usual': 'Rising over 4 weeks', steady: 'Steady over 4 weeks', 'below usual': 'Falling over 4 weeks', new: 'Building your baseline' },
+}
+
+/** One of the three headline cards: ring, number, plain-word trend, one next step. */
+function HeroCard({
+  title,
+  to,
+  icon: Icon,
+  color,
+  metric,
+  kind = 'activity',
+}: {
+  title: string
+  to: string
+  icon: LucideIcon
+  color: string
+  metric: HeroMetric
+  kind?: 'activity' | 'body'
+}) {
+  const TrendIcon = metric.trend === 'above usual' ? TrendingUp : metric.trend === 'below usual' ? TrendingDown : Minus
+  // Falling body fat is the win; for activity, above usual is.
+  const good = kind === 'body' ? metric.trend === 'below usual' : metric.trend !== 'below usual'
+  return (
+    <Link to={to} className="glass lift group flex h-full flex-col gap-4 rounded-3xl p-5 transition-transform duration-200">
+      <div className="flex items-center justify-between">
+        <span className="flex items-center gap-2 text-sm font-bold" style={{ color }}>
+          <Icon className="size-4" aria-hidden />
+          {title}
+        </span>
+        <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
+      </div>
+      <div className="flex items-center gap-4">
+        <ProgressRing value={metric.pct ?? 0} size={92} stroke={9} color={color} label={`${title} progress`}>
+          <span className="text-sm font-black tabular-nums">{metric.pct === null ? '—' : `${Math.round(metric.pct)}%`}</span>
+        </ProgressRing>
+        <div className="min-w-0">
+          <div className="font-display text-4xl leading-none font-black tracking-tight tabular-nums">{metric.value}</div>
+          <div className="mt-1 text-xs font-semibold text-muted-foreground">{metric.unit}</div>
+          <div className="mt-0.5 text-xs text-muted-foreground">{metric.caption}</div>
+        </div>
+      </div>
+      <div className="mt-auto flex flex-col gap-1.5 border-t border-border pt-3 text-xs">
+        <span className={cn('flex items-center gap-1.5 font-semibold', metric.trend === 'new' ? 'text-muted-foreground' : good ? 'text-success' : 'text-warning')}>
+          <TrendIcon className="size-3.5" aria-hidden />
+          {TREND_TEXT[kind][metric.trend]}
+        </span>
+        <span className="text-foreground">{metric.action}</span>
+      </div>
+    </Link>
+  )
+}
+
 function TodayCard() {
   const member = useMember()
   const key = weekKeyOf()
@@ -247,42 +302,55 @@ export function Dashboard() {
         syncAvailable && syncOff && <SyncNudge />
       )}
 
-      <section className="glass aurora relative mb-8 flex flex-col gap-8 rounded-3xl p-6 md:flex-row md:items-center md:justify-between md:p-9">
-        <div className="min-w-0">
-          <p className="eyebrow">{isCurrent ? `${greeting()}, ${firstName}` : 'Past or planned week'}</p>
-          <h1 className="mt-2 font-display text-6xl leading-[0.9] font-black tracking-tight md:text-8xl">
-            <span className="text-gradient glow-text">Week {isoWeekNumber(week)}</span>
-          </h1>
-          <p className="mt-3 text-sm text-muted-foreground">
-            {weekRangeLabel(week)}
-            {isCurrent && ` · Today is ${DAY_LONG[dayIndexOf() - 1]}, ${formatDate(fromDateKey(todayKey()))}`}
+      <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="eyebrow">{greeting()}, {firstName}</p>
+          <h1 className="mt-1 font-display text-4xl leading-none font-black tracking-tight md:text-5xl">Today</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {DAY_LONG[dayIndexOf() - 1]}, {formatDate(fromDateKey(todayKey()))}
           </p>
-          <ul className="mt-5 flex flex-wrap gap-2">
-            {chips.map(({ icon: Icon, text }, i) => (
-              <li
-                key={text}
-                className="glass float flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold"
-                style={{ animationDelay: `${i * -2}s` }}
-              >
+        </div>
+      </header>
+
+      <section aria-label="Today at a glance" className="mb-8 grid gap-3 md:grid-cols-3">
+        <Reveal index={0} className="h-full">
+          <HeroCard title="Train" to="/fitness" icon={Dumbbell} color="var(--train)" metric={trainHero(member)} />
+        </Reveal>
+        <Reveal index={1} className="h-full">
+          <HeroCard title="Fuel" to="/nutrition" icon={Utensils} color="var(--fuel)" metric={fuelHero(member)} />
+        </Reveal>
+        <Reveal index={2} className="h-full">
+          <HeroCard title="Body" to="/progress" icon={PersonStanding} color="var(--body)" metric={bodyHero(member)} kind="body" />
+        </Reveal>
+      </section>
+
+      <section className="glass mb-8 flex flex-col gap-6 rounded-3xl p-5 md:flex-row md:items-center md:justify-between md:p-7">
+        <div className="min-w-0">
+          <p className="eyebrow">{isCurrent ? 'This week' : 'Past or planned week'}</p>
+          <h2 className="mt-1 font-display text-3xl leading-none font-black tracking-tight md:text-4xl">Week {isoWeekNumber(week)}</h2>
+          <p className="mt-2 text-sm text-muted-foreground">{weekRangeLabel(week)}</p>
+          <ul className="mt-4 flex flex-wrap gap-2">
+            {chips.map(({ icon: Icon, text }) => (
+              <li key={text} className="flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs font-semibold">
                 <Icon className="size-3.5 text-primary" aria-hidden />
                 {text}
               </li>
             ))}
           </ul>
-          <div className="mt-6 flex flex-wrap items-center gap-2">
-            <Link to="/report" className={buttonVariants({ size: 'lg' })}>
-              Open weekly report
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            <Link to="/report" className={buttonVariants()}>
+              Open report
               <ArrowRight aria-hidden />
             </Link>
-            <Link to="/goals" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
+            <Link to="/goals" className={buttonVariants({ variant: 'outline' })}>
               Set goals
             </Link>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-5 self-center">
+        <div className="flex shrink-0 items-center gap-4 self-center">
           {summary ? (
             <>
-              <ProgressRing value={summary.score} size={168} stroke={13} label={`${period === 'weekly' ? 'Weekly' : 'Monthly'} goal score`} />
+              <ProgressRing value={summary.score} size={132} stroke={11} label={`${period === 'weekly' ? 'Weekly' : 'Monthly'} goal score`} />
               <div className="text-sm">
                 <div className="font-display text-lg font-extrabold">{period === 'weekly' ? 'Weekly' : 'Monthly'} goal score</div>
                 <div className="text-muted-foreground">Average across active goals</div>
@@ -290,7 +358,7 @@ export function Dashboard() {
             </>
           ) : (
             <div className="flex flex-col items-center gap-3 text-center">
-              <LogoMark className="float size-24 rounded-[26px]" />
+              <LogoMark className="size-16 rounded-[18px]" />
               <Link to="/goals" className="text-sm font-semibold text-primary hover:underline">
                 Set targets to see your score
               </Link>

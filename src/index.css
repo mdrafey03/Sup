@@ -35,6 +35,10 @@
   --color-field: var(--field);
   --color-ring: var(--ring);
   --color-brand-text: var(--brand-text);
+  --color-train: var(--train);
+  --color-fuel: var(--fuel);
+  --color-body: var(--body);
+  --color-cardio: var(--cardio);
 
   --radius-sm: calc(var(--radius) * 0.5);
   --radius-md: calc(var(--radius) * 0.75);
@@ -54,6 +58,11 @@
  */
 :root {
   --radius: 0.875rem;
+  /* One hue per area, used the same way on every screen. */
+  --train: #d2463c;
+  --fuel: #0f8a6a;
+  --body: #7c4dd6;
+  --cardio: #1d6fd1;
   --grad-from: #ef564b;
   --grad-mid: #f3a275;
   --grad-to: #f7ee9f;
@@ -62,7 +71,7 @@
   --background: #f8f3ee;
   --background-2: #fffdfa;
   --foreground: #2a1410;
-  --card: rgb(255 255 255 / 0.72);
+  --card: #ffffff;
   --card-solid: #fffdfa;
   --card-foreground: #2a1410;
   --popover: rgb(255 251 247 / 0.92);
@@ -94,19 +103,23 @@
   --orb-2: #fbe7b0;
   --orb-3: #f9d2b8;
   --orb-4: #fff3cc;
-  --orb-opacity: 0.5;
-  --grid-line: rgb(42 20 16 / 0.045);
-  --grain-opacity: 0.025;
+  --orb-opacity: 0.35;
+  --grid-line: transparent;
+  --grain-opacity: 0;
   color-scheme: light;
 }
 
 .dark {
+  --train: #ff7a66;
+  --fuel: #3fd0a4;
+  --body: #b79cff;
+  --cardio: #5aa9ff;
   --tg-from: #ef564b;
   --tg-to: #f7ee9f;
   --background: #140b09;
   --background-2: #2a130e;
   --foreground: #fbeee8;
-  --card: rgb(255 255 255 / 0.05);
+  --card: #1a1210;
   --card-solid: #1c110e;
   --card-foreground: #fbeee8;
   --popover: rgb(30 17 14 / 0.94);
@@ -137,9 +150,9 @@
   --orb-2: #f59e6b;
   --orb-3: #c2410c;
   --orb-4: #f7ee9f;
-  --orb-opacity: 0.3;
-  --grid-line: rgb(255 255 255 / 0.03);
-  --grain-opacity: 0.07;
+  --orb-opacity: 0.16;
+  --grid-line: transparent;
+  --grain-opacity: 0;
   color-scheme: dark;
 }
 
@@ -189,12 +202,14 @@
 }
 
 /* Frosted surface: the base of every card, bar and panel. */
+/*
+ * Content surface: solid, so numbers and charts never sit on moving blur. Glass is kept
+ * for the navigation layer only (glass-strong), the way the best health apps use it.
+ */
 @utility glass {
   background-color: var(--card);
-  border: 1px solid var(--glass-border);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
-  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  border: 1px solid var(--border);
+  box-shadow: var(--glass-shadow);
 }
 
 /* Denser glass for navigation, which floats over moving content. */

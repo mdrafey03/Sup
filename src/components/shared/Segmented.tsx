@@ -15,7 +15,7 @@ export function Segmented<T extends string>({
 }) {
   const id = useId()
   return (
-    <div role="group" aria-label={label} className="glass inline-flex rounded-xl p-1">
+    <div role="group" aria-label={label} className="glass isolate inline-flex rounded-xl p-1">
       {options.map((option) => {
         const active = value === option.value
         return (

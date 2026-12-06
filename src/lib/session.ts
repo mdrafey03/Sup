@@ -1,5 +1,7 @@
+import { addDays, dayIndexOf, dateOfDay, weekKeyOf } from './dates'
 import { blankExercise, blankSet, newId } from './factory'
-import type { Exercise, ExerciseKind } from './types'
+import { exerciseKey } from './fitness-test'
+import type { DayIndex, Exercise, ExerciseKind, Member, SetEntry, WeekKey } from './types'
 import { STARTER_SETS, SUPERSET_MAX } from './types'
 
 /**
@@ -100,4 +102,52 @@ export function removeRound(list: Exercise[], group: string, index: number) {
   for (const exercise of members(list, group)) {
     if (index < exercise.sets.length) exercise.sets.splice(index, 1)
   }
+}
+
+const filled = (set: SetEntry) => Boolean(set.w.trim() || set.r.trim() || set.d?.trim() || set.t?.trim())
+
+/** How far back to look for the last time an exercise was done. */
+const LOOKBACK_DAYS = 120
+
+/**
+ * The most recent earlier session that had this exercise with numbers in it, matched by
+ * name (case and spacing ignored). Shown as "last time" and used to pre-fill a set.
+ */
+export function previousPerformance(member: Member, week: WeekKey, day: DayIndex, name: string) {
+  const key = exerciseKey(name)
+  if (!key) return null
+  const start = dateOfDay(week, day)
+  for (let i = 1; i <= LOOKBACK_DAYS; i++) {
+    const date = addDays(start, -i)
+    const found = member.weeks[weekKeyOf(date)]?.fitness[dayIndexOf(date)]?.strength.find(
+      (x) => exerciseKey(x.name) === key && x.sets.some(filled),
+    )
+    if (found) return { date, sets: found.sets.filter(filled), kind: found.kind ?? 'strength' }
+  }
+  return null
+}
+
+/**
+ * Ticks a set off, or un-ticks it. An empty set ticked straight away takes last time's
+ * numbers, so repeating a session is one tap per set.
+ */
+export function toggleSetDone(list: Exercise[], id: string, index: number, previous?: SetEntry) {
+  const set = list.find((x) => x.id === id)?.sets[index]
+  if (!set) return false
+  if (!set.done && !filled(set) && previous) {
+    set.w = previous.w
+    set.r = previous.r
+    if (previous.d) set.d = previous.d
+    if (previous.t) set.t = previous.t
+  }
+  set.done = !set.done
+  return set.done
+}
+
+export const isFilled = filled
+
+/** One label per set for the "last time" line: 60×10, or 0.4 km · 2 min for cardio. */
+export function setLabel(set: SetEntry, kind: ExerciseKind) {
+  if (kind === 'cardio') return [set.d && `${set.d} km`, set.t && `${set.t} min`].filter(Boolean).join(' · ')
+  return set.w && set.r ? `${set.w}×${set.r}` : set.w ? `${set.w} kg` : `${set.r} reps`
 }

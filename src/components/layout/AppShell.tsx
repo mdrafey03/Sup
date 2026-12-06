@@ -14,7 +14,7 @@ import { isoWeekNumber, shiftWeek, weekKeyOf, weekRangeLabel } from '@/lib/dates
 import { SYNC_TOAST_KEY, useSync } from '@/lib/sync/runtime'
 import { cn } from '@/lib/utils'
 import { useHub, useMember, useSelectedWeek } from '@/store/hub'
-import { NAV_ITEMS, PRIMARY_MOBILE, SECONDARY_MOBILE } from './nav'
+import { NAV_GROUPS, NAV_ITEMS, PRIMARY_MOBILE, SECONDARY_MOBILE } from './nav'
 
 function Brand({ compact }: { compact?: boolean }) {
   return (
@@ -116,15 +116,18 @@ function Sidebar() {
         <div className="px-1 py-1">
           <Brand />
         </div>
-        <nav aria-label="Main" className="mt-7 flex flex-1 flex-col gap-1">
-          {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+        <nav aria-label="Main" className="mt-6 flex flex-1 flex-col gap-4 overflow-y-auto">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.id} className="flex flex-col gap-0.5">
+              <div className="px-3 pb-1 text-[10px] font-bold tracking-[0.16em] text-muted-foreground/80 uppercase">{group.label}</div>
+          {NAV_ITEMS.filter((item) => item.group === group.id).map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
               end={to === '/'}
               className={({ isActive }) =>
                 cn(
-                  'relative flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors duration-200',
+                  'relative flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors duration-200',
                   isActive ? 'text-primary-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
                 )
               }
@@ -143,6 +146,8 @@ function Sidebar() {
                 </>
               )}
             </NavLink>
+          ))}
+            </div>
           ))}
         </nav>
         <div className="mt-4 flex items-center gap-3 rounded-2xl bg-accent/60 p-2.5">
@@ -303,9 +308,9 @@ export function AppShell() {
         >
           <motion.div
             key={pathname}
-            initial={{ opacity: 0, y: 14, filter: 'blur(6px)' }}
-            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-            transition={{ duration: 0.5, ease: EASE_OUT }}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.32, ease: EASE_OUT }}
           >
             <Outlet />
           </motion.div>

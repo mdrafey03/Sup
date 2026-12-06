@@ -1,9 +1,10 @@
-import { Dumbbell, Footprints, Link2, Plus, X } from 'lucide-react'
+import { Check, Dumbbell, Footprints, History, Link2, Plus, X } from 'lucide-react'
 import { DailyBarChart } from '@/components/charts/charts'
 import { DayTabs, useDaySelection } from '@/components/shared/DayTabs'
 import { CellInput, Field } from '@/components/shared/fields'
 import { EmptyState, PageHeader, Panel, SectionHeading, StatTile } from '@/components/shared/page'
 import { Button } from '@/components/ui/button'
+import { RestTimer, useRest } from '@/components/workout/RestTimer'
 import { DAY_LONG, DAY_SHORT, dateOfDay, formatDayMonth } from '@/lib/dates'
 import { blankCardio } from '@/lib/factory'
 import {
@@ -26,14 +27,18 @@ import {
   removeExercise,
   removeRound,
   removeSet,
+  isFilled,
+  previousPerformance,
   removeSuperset,
   sessionBlocks,
+  setLabel,
+  toggleSetDone,
   setKind,
 } from '@/lib/session'
 import type { CardioEntry, DayIndex, Exercise, ExerciseKind, SetEntry, WeekKey } from '@/lib/types'
 import { DAY_INDEXES, SUPERSET_MAX } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { fitnessDraft, mutate, mutateWithUndo, useSelectedWeek, useWeekData } from '@/store/hub'
+import { fitnessDraft, mutate, mutateWithUndo, useMember, useSelectedWeek, useWeekData } from '@/store/hub'
 
 type Session = { week: WeekKey; day: DayIndex }
 
@@ -82,11 +87,14 @@ function SetInputs({
   kind,
   label,
   onChange,
+  previous,
 }: {
   set: SetEntry
   kind: ExerciseKind
   label: string
   onChange: (key: keyof SetEntry, value: string) => void
+  /** Last session's numbers, shown faintly in empty boxes. */
+  previous?: SetEntry
 }) {
   const fields =
     kind === 'cardio'
@@ -107,8 +115,9 @@ function SetInputs({
             numeric
             label={`${label} ${spoken}`}
             value={set[key] ?? ''}
+            placeholder={(previous?.[key] as string | undefined) || undefined}
             onChange={(v) => onChange(key, v)}
-            className="pr-8 pl-2 text-center"
+            className="pr-7 pl-1.5 text-center placeholder:text-muted-foreground/45"
           />
           <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-[10px] font-semibold text-muted-foreground">
             {unit}
@@ -167,26 +176,63 @@ function ExerciseHeader({
   )
 }
 
-/** A normal exercise: as many sets as needed, each with its own remove button. */
+const shortDate = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+
+/** "Last time" line under an exercise: the previous session's sets at a glance. */
+function LastTime({ previous }: { previous: ReturnType<typeof previousPerformance> }) {
+  if (!previous) return null
+  return (
+    <p className="mt-1.5 flex items-center gap-1.5 truncate pl-9 text-[11px] text-muted-foreground">
+      <History className="size-3 shrink-0" aria-hidden />
+      <span className="font-semibold">{shortDate.format(previous.date)}:</span>
+      <span className="truncate tabular-nums">{previous.sets.map((set) => setLabel(set, previous.kind)).join(' · ')}</span>
+    </p>
+  )
+}
+
+function useSessionContext(session: Session) {
+  const member = useMember()
+  const startRest = useRest((s) => s.start)
+  const previousOf = (exercise: Exercise) => previousPerformance(member, session.week, session.day, exercise.name)
+  return { previousOf, startRest }
+}
+
+/** A normal exercise: as many sets as needed, each ticked off as it's done. */
 function ExerciseCard({ exercise, number, session }: { exercise: Exercise; number: number; session: Session }) {
   const fallback = `Exercise ${number}`
   const name = exerciseName(exercise, fallback)
   const kind = exercise.kind ?? 'strength'
+  const { previousOf, startRest } = useSessionContext(session)
+  const previous = previousOf(exercise)
   const setValue = (index: number, key: keyof SetEntry, value: string) =>
     editSession(session, (list) => {
       const target = list.find((x) => x.id === exercise.id)
-      if (target?.sets[index]) target.sets[index][key] = value
+      if (target?.sets[index]) target.sets[index][key] = value as never
     })
+  const tick = (index: number) => {
+    let nowDone = false
+    editSession(session, (list) => {
+      nowDone = toggleSetDone(list, exercise.id, index, previous?.sets[index])
+    })
+    if (nowDone && kind === 'strength') startRest()
+    if (nowDone) navigator.vibrate?.(15)
+  }
+  const doneCount = exercise.sets.filter((x) => x.done).length
 
   return (
     <Panel>
       <ExerciseHeader exercise={exercise} tag={String(number)} fallback={fallback} session={session} />
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+      <LastTime previous={previous} />
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
         {exercise.sets.map((set, s) => (
-          <fieldset key={s} className="relative min-w-0 rounded-xl border border-border bg-field/40 p-2">
-            <legend className="flex items-center gap-1 px-1 text-xs font-medium text-muted-foreground">
-              Set {s + 1}
-            </legend>
+          <fieldset
+            key={s}
+            className={cn(
+              'relative min-w-0 rounded-xl border p-2 transition-colors',
+              set.done ? 'border-success/50 bg-success/10' : 'border-border bg-field/40',
+            )}
+          >
+            <legend className="flex items-center gap-1 px-1 text-xs font-medium text-muted-foreground">Set {s + 1}</legend>
             {exercise.sets.length > 1 && (
               <button
                 type="button"
@@ -197,18 +243,43 @@ function ExerciseCard({ exercise, number, session }: { exercise: Exercise; numbe
                 <X className="size-3" aria-hidden />
               </button>
             )}
-            <SetInputs set={set} kind={kind} label={`${name} set ${s + 1}`} onChange={(key, v) => setValue(s, key, v)} />
+            <SetInputs
+              set={set}
+              kind={kind}
+              label={`${name} set ${s + 1}`}
+              previous={previous?.sets[s]}
+              onChange={(key, v) => setValue(s, key, v)}
+            />
+            <button
+              type="button"
+              aria-pressed={Boolean(set.done)}
+              aria-label={`${set.done ? 'Undo' : 'Done:'} set ${s + 1} of ${name}`}
+              onClick={() => tick(s)}
+              disabled={!set.done && !isFilled(set) && !previous?.sets[s]}
+              className={cn(
+                'mt-1.5 flex h-8 w-full cursor-pointer items-center justify-center gap-1 rounded-lg text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+                set.done ? 'bg-success text-white' : 'bg-muted text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <Check className="size-3.5" aria-hidden />
+              {set.done ? 'Done' : !isFilled(set) && previous?.sets[s] ? 'Repeat' : 'Done'}
+            </button>
           </fieldset>
         ))}
         <button
           type="button"
           onClick={() => editSession(session, (list) => addSet(list, exercise.id))}
-          className="flex min-h-[4.75rem] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-primary/40 text-xs font-semibold text-primary transition-colors hover:bg-accent"
+          className="flex min-h-[7rem] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-primary/40 text-xs font-semibold text-primary transition-colors hover:bg-accent"
         >
           <Plus className="size-4" aria-hidden />
           Add set
         </button>
       </div>
+      {doneCount > 0 && (
+        <p className="mt-2 text-xs font-semibold text-success">
+          {doneCount} of {exercise.sets.length} sets done
+        </p>
+      )}
     </Panel>
   )
 }
@@ -228,14 +299,34 @@ function SupersetCard({
   const rounds = Math.max(...exercises.map((x) => x.sets.length))
   const letter = (i: number) => String.fromCharCode(97 + i)
   const fallback = (i: number) => `Exercise ${number}${letter(i)}`
+  const { previousOf, startRest } = useSessionContext(session)
+  const previous = exercises.map(previousOf)
   const setValue = (id: string, index: number, key: keyof SetEntry, value: string) =>
     editSession(session, (list) => {
       const target = list.find((x) => x.id === id)
       if (!target) return
       while (target.sets.length <= index) target.sets.push({ w: '', r: '' })
-      target.sets[index][key] = value
+      target.sets[index][key] = value as never
     })
   const label = exercises.map((x, i) => exerciseName(x, fallback(i))).join(' + ')
+  const roundDone = (r: number) => exercises.every((x) => x.sets[r]?.done)
+  const roundReady = (r: number) => exercises.every((x, i) => (x.sets[r] && isFilled(x.sets[r])) || previous[i]?.sets[r])
+  const doneRounds = Array.from({ length: rounds }, (_, r) => roundDone(r)).filter(Boolean).length
+
+  /** Rest starts after the whole round, not between the linked exercises. */
+  const tickRound = (r: number) => {
+    const undo = roundDone(r)
+    editSession(session, (list) => {
+      exercises.forEach((exercise, i) => {
+        const set = list.find((x) => x.id === exercise.id)?.sets[r]
+        if (set && Boolean(set.done) === undo) toggleSetDone(list, exercise.id, r, previous[i]?.sets[r])
+      })
+    })
+    if (!undo) {
+      navigator.vibrate?.(15)
+      startRest()
+    }
+  }
 
   return (
     <Panel className="relative overflow-hidden border-primary/30 pl-5 md:pl-6">
@@ -243,7 +334,7 @@ function SupersetCard({
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-xs font-bold tracking-wide text-primary uppercase">
           <Link2 className="size-3.5" aria-hidden />
-          Superset · {exercises.length} exercises
+          Superset · {doneRounds}/{rounds} rounds
         </p>
         <Button
           variant="ghost"
@@ -257,14 +348,16 @@ function SupersetCard({
 
       <div className="flex flex-col gap-2">
         {exercises.map((exercise, i) => (
-          <ExerciseHeader
-            key={exercise.id}
-            exercise={exercise}
-            tag={`${number}${letter(i)}`}
-            fallback={fallback(i)}
-            session={session}
-            removeLabel={`Remove ${exerciseName(exercise, fallback(i))} from the superset`}
-          />
+          <div key={exercise.id}>
+            <ExerciseHeader
+              exercise={exercise}
+              tag={`${number}${letter(i)}`}
+              fallback={fallback(i)}
+              session={session}
+              removeLabel={`Remove ${exerciseName(exercise, fallback(i))} from the superset`}
+            />
+            <LastTime previous={previous[i]} />
+          </div>
         ))}
       </div>
       {exercises.length < SUPERSET_MAX && (
@@ -280,41 +373,65 @@ function SupersetCard({
       )}
 
       <ol className="mt-3 flex flex-col gap-2">
-        {Array.from({ length: rounds }, (_, r) => (
-          <li key={r} className="rounded-xl border border-border bg-field/40 p-2">
-            <div className="mb-1.5 flex items-center justify-between">
-              <span className="px-1 text-xs font-bold text-muted-foreground">Round {r + 1}</span>
-              {rounds > 1 && (
-                <button
-                  type="button"
-                  aria-label={`Remove round ${r + 1} of ${label}`}
-                  onClick={() => editSession(session, (list) => removeRound(list, group, r))}
-                  className="flex size-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:text-destructive"
-                >
-                  <X className="size-3.5" aria-hidden />
-                </button>
-              )}
-            </div>
-            <div className={cn('grid gap-2', exercises.length > 2 ? 'sm:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-2')}>
-              {exercises.map((exercise, i) => {
-                const name = exerciseName(exercise, fallback(i))
-                return (
-                  <div key={exercise.id} className="min-w-0">
-                    <div className="mb-1 truncate px-1 text-[11px] font-semibold">
-                      <span className="text-primary">{`${number}${letter(i)}`}</span> {name}
+        {Array.from({ length: rounds }, (_, r) => {
+          const done = roundDone(r)
+          return (
+            <li
+              key={r}
+              className={cn('rounded-xl border p-2 transition-colors', done ? 'border-success/50 bg-success/10' : 'border-border bg-field/40')}
+            >
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <span className="px-1 text-xs font-bold text-muted-foreground">
+                  Round {r + 1}/{rounds}
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-pressed={done}
+                    onClick={() => tickRound(r)}
+                    disabled={!done && !roundReady(r)}
+                    className={cn(
+                      'flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+                      done ? 'bg-success text-white' : 'bg-muted text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    <Check className="size-3.5" aria-hidden />
+                    {done ? 'Round done' : 'Done'}
+                  </button>
+                  {rounds > 1 && (
+                    <button
+                      type="button"
+                      aria-label={`Remove round ${r + 1} of ${label}`}
+                      onClick={() => editSession(session, (list) => removeRound(list, group, r))}
+                      className="flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:text-destructive"
+                    >
+                      <X className="size-3.5" aria-hidden />
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className={cn('grid gap-2', exercises.length > 2 ? 'sm:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-2')}>
+                {exercises.map((exercise, i) => {
+                  const name = exerciseName(exercise, fallback(i))
+                  return (
+                    <div key={exercise.id} className="min-w-0">
+                      <div className="mb-1 truncate px-1 text-[11px] font-semibold">
+                        <span className="text-primary">{`${number}${letter(i)}`}</span> {name}
+                      </div>
+                      <SetInputs
+                        set={exercise.sets[r] ?? { w: '', r: '' }}
+                        kind={exercise.kind ?? 'strength'}
+                        label={`${name} round ${r + 1}`}
+                        previous={previous[i]?.sets[r]}
+                        onChange={(key, v) => setValue(exercise.id, r, key, v)}
+                      />
                     </div>
-                    <SetInputs
-                      set={exercise.sets[r] ?? { w: '', r: '' }}
-                      kind={exercise.kind ?? 'strength'}
-                      label={`${name} round ${r + 1}`}
-                      onChange={(key, v) => setValue(exercise.id, r, key, v)}
-                    />
-                  </div>
-                )
-              })}
-            </div>
-          </li>
-        ))}
+                  )
+                })}
+              </div>
+            </li>
+          )
+        })}
       </ol>
       <Button variant="outline" size="sm" className="mt-3" onClick={() => editSession(session, (list) => addRound(list, group))}>
         <Plus aria-hidden />
@@ -409,8 +526,9 @@ export function FitnessPage() {
 
   return (
     <>
+      <RestTimer />
       <PageHeader
-        eyebrow="Fitness workout"
+        eyebrow="Train"
         title="Strength + endurance"
         description="Log every exercise with as many sets as you do. Link exercises into a superset, or add a run right inside the session."
       />

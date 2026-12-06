@@ -101,3 +101,24 @@ describe('strength session', () => {
     expect(daySupersets(day)).toBe(1)
   })
 })
+
+describe('logging from last time', () => {
+  it('finds the last session with the same exercise, ignoring case', async () => {
+    const { blankMember, blankWeek, blankFitnessDay } = await import('@/lib/factory')
+    const { previousPerformance, toggleSetDone } = await import('@/lib/session')
+    const member = blankMember('T')
+    member.weeks['2026-11-23'] = blankWeek()
+    member.weeks['2026-11-23'].fitness[3] = {
+      ...blankFitnessDay(),
+      strength: [{ id: 'a', name: 'Bench Press', sets: [{ w: '60', r: '10' }, { w: '', r: '' }] }],
+    }
+    const prev = previousPerformance(member, '2026-11-30', 1, '  bench press ')
+    expect(prev?.sets).toEqual([{ w: '60', r: '10' }])
+
+    const today: Exercise[] = [{ id: 'b', name: 'Bench press', sets: [{ w: '', r: '' }] }]
+    expect(toggleSetDone(today, 'b', 0, prev!.sets[0])).toBe(true)
+    expect(today[0].sets[0]).toMatchObject({ w: '60', r: '10', done: true })
+    expect(toggleSetDone(today, 'b', 0)).toBe(false)
+    expect(today[0].sets[0].w).toBe('60')
+  })
+})

@@ -3,10 +3,11 @@ import {
   Dumbbell,
   FileText,
   HeartPulse,
-  LayoutDashboard,
+  House,
   PersonStanding,
   Settings,
   Target,
+  TrendingUp,
   Utensils,
   type LucideIcon,
 } from 'lucide-react'
@@ -16,20 +17,32 @@ export interface NavItem {
   label: string
   short?: string
   icon: LucideIcon
+  group: 'daily' | 'measure' | 'share' | 'app'
 }
 
+/**
+ * Four daily destinations first (the phone tab bar), then everything else. Positions
+ * never change, so muscle memory holds: Today · Train · Fuel · Progress · More.
+ */
 export const NAV_ITEMS: NavItem[] = [
-  { to: '/', label: 'Dashboard', short: 'Home', icon: LayoutDashboard },
-  { to: '/goals', label: 'Goals', icon: Target },
-  { to: '/fitness', label: 'Fitness Workout', short: 'Workout', icon: Dumbbell },
-  { to: '/nutrition', label: 'Nutrition', icon: Utensils },
-  { to: '/fitness-test', label: 'Fitness Test', icon: HeartPulse },
-  { to: '/physique', label: 'Physique', icon: PersonStanding },
-  { to: '/instagram', label: 'Instagram', icon: Camera },
-  { to: '/report', label: 'Reports', icon: FileText },
-  { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/', label: 'Today', icon: House, group: 'daily' },
+  { to: '/fitness', label: 'Train', icon: Dumbbell, group: 'daily' },
+  { to: '/nutrition', label: 'Fuel', icon: Utensils, group: 'daily' },
+  { to: '/progress', label: 'Progress', icon: TrendingUp, group: 'daily' },
+  { to: '/physique', label: 'Body log', icon: PersonStanding, group: 'measure' },
+  { to: '/fitness-test', label: 'Fitness test', icon: HeartPulse, group: 'measure' },
+  { to: '/goals', label: 'Goals', icon: Target, group: 'measure' },
+  { to: '/instagram', label: 'Instagram', icon: Camera, group: 'share' },
+  { to: '/report', label: 'Reports', icon: FileText, group: 'share' },
+  { to: '/settings', label: 'Settings', icon: Settings, group: 'app' },
 ]
 
-/** The four destinations used daily; everything else sits behind More on phones. */
+export const NAV_GROUPS: { id: NavItem['group']; label: string }[] = [
+  { id: 'daily', label: 'Daily' },
+  { id: 'measure', label: 'Measure' },
+  { id: 'share', label: 'Share' },
+  { id: 'app', label: 'App' },
+]
+
 export const PRIMARY_MOBILE = NAV_ITEMS.slice(0, 4)
 export const SECONDARY_MOBILE = NAV_ITEMS.slice(4)

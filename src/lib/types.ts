@@ -22,6 +22,8 @@ export interface SetEntry {
   d?: string
   /** Cardio time, minutes. */
   t?: string
+  /** Ticked off during the session. */
+  done?: boolean
 }
 
 /** Sets a new exercise starts with. More can be added, without limit. */

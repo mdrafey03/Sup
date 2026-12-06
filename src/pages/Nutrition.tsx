@@ -360,7 +360,7 @@ export function NutritionPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Nutrition"
+        eyebrow="Fuel"
         title="Daily food log"
         description="Add as many foods as you need in each meal. Calories and macros roll up into daily and weekly totals."
       />
