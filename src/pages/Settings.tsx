@@ -5,6 +5,7 @@ import { confirmAction } from '@/components/shared/confirm'
 import { Field } from '@/components/shared/fields'
 import { PageHeader, Panel, SectionHeading } from '@/components/shared/page'
 import { SyncPanel } from '@/components/sync/SyncPanel'
+import { WhoopPanel } from '@/components/whoop/WhoopPanel'
 import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
 import { applyBackup, memberPhotoIds, parseBackup } from '@/lib/backup'
@@ -38,6 +39,16 @@ function Profile() {
         <Field label="Starting weight" numeric unit="kg" value={member.weight} onChange={(v) => set('weight', v)} />
         <Field label="Starting body fat" numeric unit="%" value={member.bf} onChange={(v) => set('bf', v)} />
       </Panel>
+    </section>
+  )
+}
+
+function Devices() {
+  const member = useMember()
+  return (
+    <section className="mt-8">
+      <SectionHeading title="Devices" description="Sleep, resting heart rate, HRV and recovery fill in by themselves." />
+      <WhoopPanel memberId={member.id} />
     </section>
   )
 }
@@ -281,6 +292,7 @@ export function SettingsPage() {
       <PageHeader eyebrow="Settings" title="Profile & data" />
       <SyncPanel />
       <Profile />
+      <Devices />
       <Appearance />
       <Members />
       <DataPanel />

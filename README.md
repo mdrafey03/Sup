@@ -61,6 +61,18 @@ npm run migrate:local && npm run dev   # local service on 127.0.0.1:8787, used b
 npx wrangler deploy                    # publish changes to the Worker
 ```
 
+### WHOOP
+
+Settings → Devices (for you) and Coach → a client's devices connect a WHOOP band. Sleep, resting heart rate, HRV and recovery then fill in by themselves (every two hours while the app is open, or with Sync now). It needs sync switched on, because the Worker holds the WHOOP access and answers only to this hub's sync login. Tokens are stored encrypted in D1 (`migrations/0002_whoop.sql`).
+
+One-time setup:
+
+1. At https://developer-dashboard.whoop.com create a Team, then an app with scopes `read:recovery`, `read:sleep`, `read:profile` and the Redirect URL `https://fittrack-sync.fittrack-sync.workers.dev/whoop/callback` (exactly).
+2. Put the app's Client ID in `worker/wrangler.jsonc` as `WHOOP_CLIENT_ID`.
+3. With the Cloudflare token set (see below), in `worker/`: `npx wrangler secret put WHOOP_CLIENT_SECRET` (paste the Client Secret when asked), `npm run migrate:remote`, then `npx wrangler deploy`.
+
+New WHOOP apps allow 10 members (Sandbox tier) until WHOOP reviews them; `MAX_WHOOP_LINKS` matches that.
+
 The site finds the service through `VITE_SYNC_URL`: `.env.development` points at the local one, `.env.production` at the deployed Worker.
 
 ## Stack

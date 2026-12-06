@@ -10,12 +10,15 @@ import {
   TOKEN_PATTERN,
   type VaultStore,
 } from './protocol'
+import type { WhoopService } from './whoop'
 
 export interface HandlerOptions {
   vaults: VaultStore
   photos: PhotoStore
   allowedOrigins: string[]
   maxVaults: number
+  /** Null until the WHOOP app credentials are set on the Worker. */
+  whoop: WhoopService | null
 }
 
 const json = (body: unknown, status = 200) =>
@@ -61,6 +64,11 @@ function validChanges(value: unknown): value is PushChange[] {
 async function route(request: Request, url: URL, options: HandlerOptions): Promise<Response> {
   if (url.pathname === '/' || url.pathname === '/v1/health') return json({ ok: true })
 
+  // WHOOP sends the person's browser here after they approve; it carries no login.
+  if (url.pathname === '/whoop/callback' && request.method === 'GET') {
+    return options.whoop ? options.whoop.callback(url) : fail(503, 'whoop_not_configured')
+  }
+
   const auth = request.headers.get('authorization') ?? ''
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : ''
   if (!TOKEN_PATTERN.test(token)) return fail(401, 'unauthorized')
@@ -100,6 +108,18 @@ async function route(request: Request, url: URL, options: HandlerOptions): Promi
       if (!validChanges(body.changes)) return fail(400, 'bad_changes')
       return json(await options.vaults.push(vault, body.changes))
     }
+    return fail(405, 'method_not_allowed')
+  }
+
+  if (url.pathname.startsWith('/v1/whoop/')) {
+    if (!options.whoop) return fail(503, 'whoop_not_configured')
+    if (url.pathname === '/v1/whoop/links' && request.method === 'POST') return options.whoop.start(vault)
+    const link = url.pathname.match(/^\/v1\/whoop\/links\/([0-9a-f]{48})(\/data)?$/)
+    if (!link) return fail(404, 'not_found')
+    if (link[2] && request.method === 'GET') {
+      return options.whoop.data(vault, link[1], Number(url.searchParams.get('days') ?? '14') || 14)
+    }
+    if (!link[2] && request.method === 'DELETE') return options.whoop.disconnect(vault, link[1])
     return fail(405, 'method_not_allowed')
   }
 

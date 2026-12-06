@@ -17,6 +17,7 @@ import { RATING_LABEL, type Rating, type ScoreItem } from '@/lib/report'
 import type { Member } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { mutate, useHub } from '@/store/hub'
+import { WhoopPanel } from '@/components/whoop/WhoopPanel'
 
 const RATING_TONE: Record<Rating, string> = {
   star: 'text-[var(--fuel)]',
@@ -419,6 +420,11 @@ export function CoachPage() {
       </section>
 
       <CheckInView key={selected.id} member={selected} />
+
+      <section className="mt-8">
+        <SectionHeading title={`${selected.name || 'Client'}: devices`} description="Sleep, resting heart rate, HRV and recovery from their WHOOP band." />
+        <WhoopPanel key={selected.id} memberId={selected.id} isClient />
+      </section>
     </div>
   )
 }

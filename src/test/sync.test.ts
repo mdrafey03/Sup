@@ -18,7 +18,7 @@ function server(maxVaults = 3) {
   let online = true
   const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
     if (!online) throw new TypeError('Failed to fetch')
-    return handle(new Request(input, init), { vaults, photos, allowedOrigins: [], maxVaults })
+    return handle(new Request(input, init), { vaults, photos, allowedOrigins: [], maxVaults, whoop: null })
   }) as typeof fetch
   return { vaults, photos, fetchImpl, setOnline: (value: boolean) => void (online = value) }
 }

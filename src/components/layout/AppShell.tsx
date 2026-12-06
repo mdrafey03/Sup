@@ -9,6 +9,7 @@ import { LogoMark, Wordmark } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/brand/ThemeToggle'
 import { EASE_OUT } from '@/components/motion/motion'
 import { Button } from '@/components/ui/button'
+import { useWhoopAutoSync } from '@/components/whoop/WhoopPanel'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { isoWeekNumber, shiftWeek, weekKeyOf, weekRangeLabel } from '@/lib/dates'
 import { SYNC_TOAST_KEY, useSync } from '@/lib/sync/runtime'
@@ -257,6 +258,7 @@ function useSpotlight() {
 export function AppShell() {
   const { pathname } = useLocation()
   useSpotlight()
+  useWhoopAutoSync()
 
   useEffect(() => {
     window.scrollTo(0, 0)

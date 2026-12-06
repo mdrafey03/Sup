@@ -18,6 +18,13 @@
   "kv_namespaces": [{ "binding": "PHOTOS_KV", "id": "d144f3701e7343d6a5004d32fd4398b6" }],
   "vars": {
     "ALLOWED_ORIGINS": "https://rafeysupermodel.in,https://www.rafeysupermodel.in,http://localhost:5199,http://127.0.0.1:5199,http://127.0.0.1:5196",
-    "MAX_VAULTS": "3"
+    "MAX_VAULTS": "3",
+    // WHOOP: the Client ID from developer-dashboard.whoop.com goes here. The Client
+    // Secret never goes in this file; it is stored as a Worker secret (see START-HERE).
+    "WHOOP_CLIENT_ID": "",
+    // Must match the Redirect URL saved in the WHOOP app exactly.
+    "WHOOP_REDIRECT_URI": "https://fittrack-sync.fittrack-sync.workers.dev/whoop/callback",
+    // WHOOP's Sandbox tier allows 10 members until the app is reviewed.
+    "MAX_WHOOP_LINKS": "10"
   }
 }

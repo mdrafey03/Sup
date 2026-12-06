@@ -67,6 +67,10 @@ export interface FitnessDay {
   sleep?: string
   /** Resting heart rate that morning, bpm. */
   rhr?: string
+  /** WHOOP heart-rate variability that morning, ms. Filled by WHOOP sync only. */
+  hrv?: string
+  /** WHOOP recovery score that morning, 0–100. Filled by WHOOP sync only. */
+  recovery?: string
   strength: Exercise[]
   cardio: CardioEntry[]
 }
@@ -323,9 +327,24 @@ export interface GoalEntry {
 export type GoalSet = Partial<Record<GoalMetricId, GoalEntry>>
 export type GoalPeriod = 'weekly' | 'monthly'
 
+/** A WHOOP band linked to this person, through the sync service. */
+export interface WhoopLink {
+  /** Secret id of the link on the sync service; works only with this hub's sync login. */
+  linkId: string
+  /** WHOOP's approval page, to open here or send to the client. */
+  authUrl: string
+  createdAt: string
+  /** Name on the WHOOP account, once approved. */
+  name?: string
+  lastSync?: string
+  /** WHOOP stopped accepting the saved access (password change, access removed). */
+  needsReconnect?: boolean
+}
+
 export interface Member {
   id: string
   name: string
+  whoop?: WhoopLink
   age: string
   weight: string
   bf: string

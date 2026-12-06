@@ -1,4 +1,5 @@
 import { handle } from './handler'
+import { whoopService } from './whoop'
 import type { PhotoStore, PullResponse, PushResult, RemoteRecord, VaultStore } from './protocol'
 
 interface Env {
@@ -8,6 +9,11 @@ interface Env {
   PHOTOS_KV?: KVNamespace
   ALLOWED_ORIGINS: string
   MAX_VAULTS: string
+  /** From the WHOOP developer dashboard. The secret is stored as a Worker secret, never in a file. */
+  WHOOP_CLIENT_ID?: string
+  WHOOP_CLIENT_SECRET?: string
+  WHOOP_REDIRECT_URI?: string
+  MAX_WHOOP_LINKS?: string
 }
 
 interface Row {
@@ -120,6 +126,16 @@ export default {
       photos: photoStore(env),
       allowedOrigins: env.ALLOWED_ORIGINS.split(',').map((o) => o.trim()),
       maxVaults: Number(env.MAX_VAULTS) || 3,
+      whoop:
+        env.WHOOP_CLIENT_ID && env.WHOOP_CLIENT_SECRET && env.WHOOP_REDIRECT_URI
+          ? whoopService({
+              db: env.DB,
+              clientId: env.WHOOP_CLIENT_ID,
+              clientSecret: env.WHOOP_CLIENT_SECRET,
+              redirectUri: env.WHOOP_REDIRECT_URI,
+              maxLinks: Number(env.MAX_WHOOP_LINKS) || 10,
+            })
+          : null,
     })
   },
 } satisfies ExportedHandler<Env>
