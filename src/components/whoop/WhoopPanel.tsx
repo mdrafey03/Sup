@@ -13,7 +13,7 @@ export async function syncWhoop(memberId: string, { quiet = false } = {}) {
   const link = useHub.getState().doc.members[memberId]?.whoop
   if (!link) return 0
   try {
-    const { name, days } = await fetchWhoopDays(link.linkId)
+    const { name, days, cycles } = await fetchWhoopDays(link.linkId)
     let changed = 0
     mutate((_, doc) => {
       const member = doc.members[memberId]
@@ -21,6 +21,7 @@ export async function syncWhoop(memberId: string, { quiet = false } = {}) {
       changed = applyWhoopDays(member, days)
       member.whoop.lastSync = new Date().toISOString()
       member.whoop.needsReconnect = false
+      member.whoop.missingCycles = cycles === false
       if (name) member.whoop.name = name
     })
     if (!quiet) toast.success(changed ? `WHOOP synced: ${days.length} days updated` : 'WHOOP is up to date')
@@ -139,9 +140,11 @@ export function WhoopPanel({ memberId, isClient = false }: { memberId: string; i
             {!syncOn
               ? 'Turn on sync across devices first: the WHOOP connection runs through it.'
               : !link
-                ? `Bring in ${isClient ? `${firstName}'s` : 'your'} sleep, resting heart rate, HRV and recovery automatically.`
+                ? `Bring in ${isClient ? `${firstName}'s` : 'your'} sleep, resting heart rate, HRV, recovery, steps and calories automatically.`
                 : link.needsReconnect
                   ? 'WHOOP access ended. Disconnect, then connect again.'
+                  : link.missingCycles
+                    ? 'Syncing sleep and recovery. To add steps and calories too, Disconnect and Connect WHOOP again (one more permission).'
                   : connected
                     ? `Connected${link.name ? ` as ${link.name}` : ''}${link.lastSync ? ` · last synced ${when.format(new Date(link.lastSync))}` : ''}`
                     : isClient

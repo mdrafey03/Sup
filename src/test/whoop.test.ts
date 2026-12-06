@@ -65,3 +65,18 @@ describe('WHOOP routes', () => {
     expect(response.status).toBe(503)
   })
 })
+
+describe('WHOOP steps and calories', () => {
+  it('puts a cycle on the waking day it belongs to, in kcal', () => {
+    const days = toDays([], [], [
+      // Fell asleep 23:30 IST on the 5th: that WHOOP day is the 6th.
+      { start: '2026-12-05T18:00:00.000Z', timezone_offset: '+05:30', score_state: 'SCORED', score: { kilojoule: 8368 }, step_count: 9876 },
+      // Fell asleep 01:00 IST on the 7th: the 7th.
+      { start: '2026-12-06T19:30:00.000Z', timezone_offset: '+05:30', score_state: 'PENDING_SCORE', score: null, step_count: 120 },
+    ])
+    expect(days).toEqual([
+      { date: '2026-12-06', sleep: null, rhr: null, hrv: null, recovery: null, steps: 9876, burn: 2000 },
+      { date: '2026-12-07', sleep: null, rhr: null, hrv: null, recovery: null, steps: 120 },
+    ])
+  })
+})

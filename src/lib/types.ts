@@ -339,6 +339,8 @@ export interface WhoopLink {
   lastSync?: string
   /** WHOOP stopped accepting the saved access (password change, access removed). */
   needsReconnect?: boolean
+  /** Approved before steps and calories were added: reconnect to bring those in too. */
+  missingCycles?: boolean
 }
 
 export interface Member {

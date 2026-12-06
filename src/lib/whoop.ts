@@ -53,22 +53,30 @@ export async function createWhoopLink() {
 }
 
 export async function fetchWhoopDays(linkId: string, days = 14) {
-  return (await (await call(`/v1/whoop/links/${linkId}/data?days=${days}`)).json()) as { name: string | null; days: WhoopDay[] }
+  return (await (await call(`/v1/whoop/links/${linkId}/data?days=${days}`)).json()) as {
+    name: string | null
+    days: WhoopDay[]
+    /** False when the link was approved before steps and calories were added. */
+    cycles?: boolean
+  }
 }
 
 export async function removeWhoopLink(linkId: string) {
   await call(`/v1/whoop/links/${linkId}`, { method: 'DELETE' })
 }
 
-/** Writes WHOOP's numbers into the person's days. WHOOP is the source for these four fields. */
+/**
+ * Writes WHOOP's numbers into the person's days. WHOOP is the source for sleep, resting
+ * heart rate, HRV and recovery, and for steps and calories burned once it reports them.
+ */
 export function applyWhoopDays(member: Member, days: WhoopDay[]) {
   let changed = 0
   for (const day of days) {
     const date = fromDateKey(day.date)
     const week = (member.weeks[weekKeyOf(date)] ??= blankWeek())
     const fitness = (week.fitness[dayIndexOf(date)] ??= blankFitnessDay())
-    const set = (key: 'sleep' | 'rhr' | 'hrv' | 'recovery', value: number | null) => {
-      if (value === null || fitness[key] === String(value)) return
+    const set = (key: 'sleep' | 'rhr' | 'hrv' | 'recovery' | 'steps' | 'burn', value: number | null | undefined) => {
+      if (value === null || value === undefined || fitness[key] === String(value)) return
       fitness[key] = String(value)
       changed++
     }
@@ -76,6 +84,9 @@ export function applyWhoopDays(member: Member, days: WhoopDay[]) {
     set('rhr', day.rhr)
     set('hrv', day.hrv)
     set('recovery', day.recovery)
+    // Zero steps is how an ongoing day looks before the band reports; never wipe a number with it.
+    if (day.steps) set('steps', day.steps)
+    if (day.burn) set('burn', day.burn)
   }
   return changed
 }

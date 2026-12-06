@@ -9,7 +9,7 @@
 const AUTH_URL = 'https://api.prod.whoop.com/oauth/oauth2/auth'
 const TOKEN_URL = 'https://api.prod.whoop.com/oauth/oauth2/token'
 const API = 'https://api.prod.whoop.com/developer/v2'
-const SCOPES = 'offline read:recovery read:sleep read:profile'
+const SCOPES = 'offline read:recovery read:sleep read:cycles read:profile'
 
 /** The slice of D1 this file uses, so it also type-checks (and tests) outside Workers. */
 export interface WhoopDb {
@@ -48,6 +48,10 @@ export interface WhoopDay {
   rhr: number | null
   hrv: number | null
   recovery: number | null
+  /** Steps WHOOP counted that day. */
+  steps?: number | null
+  /** Calories WHOOP measured over that day (its whole energy total, resting included), kcal. */
+  burn?: number | null
 }
 
 const json = (body: unknown, status = 200) =>
@@ -215,7 +219,10 @@ export function whoopService(config: WhoopConfig) {
       if (!token) return json({ error: 'reauthorize' }, 409)
       const start = new Date(Date.now() - Math.min(60, Math.max(1, days)) * 86_400_000).toISOString()
       const [sleeps, recoveries] = await Promise.all([collection(token, '/activity/sleep', start), collection(token, '/recovery', start)])
-      return json({ name: row.name, days: toDays(sleeps, recoveries) })
+      // Steps and calories need the read:cycles permission, which links made before it
+      // was added don't have; those still get sleep and recovery.
+      const cycles = await collection(token, '/cycle', start).catch(() => null)
+      return json({ name: row.name, days: toDays(sleeps, recoveries, cycles ?? []), cycles: cycles !== null })
     },
 
     /** Revokes access on WHOOP's side and forgets the tokens here. */
@@ -245,7 +252,24 @@ const round1 = (n: number) => Math.round(n * 10) / 10
  * One row per wake-up date: the main (longest, non-nap) sleep and the recovery scored
  * from it. Naps and unscored records are skipped.
  */
-export function toDays(sleeps: Record<string, any>[], recoveries: Record<string, any>[]): WhoopDay[] {
+export function toDays(sleeps: Record<string, any>[], recoveries: Record<string, any>[], cycles: Record<string, any>[] = []): WhoopDay[] {
+  const days = sleepDays(sleeps, recoveries)
+  const byDate = new Map(days.map((d) => [d.date, d]))
+  for (const cycle of cycles) {
+    if (!cycle.start) continue
+    // A WHOOP day starts when you fall asleep, often the evening before; half a day
+    // later is always inside the waking day it belongs to.
+    const date = localDate(new Date(Date.parse(cycle.start) + 12 * 3_600_000).toISOString(), cycle.timezone_offset)
+    const day = byDate.get(date) ?? { date, sleep: null, rhr: null, hrv: null, recovery: null }
+    if (typeof cycle.step_count === 'number') day.steps = cycle.step_count
+    const kj = cycle.score_state === 'SCORED' ? cycle.score?.kilojoule : undefined
+    if (typeof kj === 'number' && kj > 0) day.burn = Math.round(kj / 4.184)
+    byDate.set(date, day)
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date))
+}
+
+function sleepDays(sleeps: Record<string, any>[], recoveries: Record<string, any>[]): WhoopDay[] {
   const recoveryBySleep = new Map(recoveries.filter((r) => r.score_state === 'SCORED').map((r) => [r.sleep_id, r.score]))
   const byDate = new Map<string, { asleep: number; day: WhoopDay }>()
   for (const sleep of sleeps) {
