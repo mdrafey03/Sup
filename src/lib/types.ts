@@ -63,6 +63,10 @@ export interface FitnessDay {
   burn: string
   steps: string
   notes: string
+  /** Hours slept the night before this day, e.g. 7.5. */
+  sleep?: string
+  /** Resting heart rate that morning, bpm. */
+  rhr?: string
   strength: Exercise[]
   cardio: CardioEntry[]
 }

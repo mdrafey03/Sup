@@ -1,4 +1,4 @@
-import { ArrowRight, CircleCheck, CircleDashed, Cloud, Dumbbell, KeyRound, Minus, PartyPopper, PersonStanding, Sparkles, Target, TrendingDown, TrendingUp, Utensils, X, type LucideIcon } from 'lucide-react'
+import { ArrowRight, BedDouble, CircleCheck, CircleDashed, Cloud, Dumbbell, HeartPulse, KeyRound, Minus, PartyPopper, PersonStanding, Sparkles, Target, TrendingDown, TrendingUp, Utensils, X, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { LogoMark } from '@/components/brand/Logo'
@@ -25,7 +25,7 @@ import {
   weekRangeLabel,
 } from '@/lib/dates'
 import { reportReadiness, smartFocus } from '@/lib/focus'
-import { bodyHero, fuelHero, trainHero, type HeroMetric, type TrendWord } from '@/lib/insights'
+import { bodyHero, fuelHero, recovery, trainHero, type HeroMetric, type TrendWord } from '@/lib/insights'
 import { overallScore, resolveGoals, type ResolvedGoal } from '@/lib/goals'
 import {
   dayBurn,
@@ -197,6 +197,39 @@ function HeroCard({
   )
 }
 
+/** Sleep and resting heart rate, against your own usual: the recovery side of the day. */
+function RecoveryStrip() {
+  const member = useMember()
+  const r = recovery(member)
+  const word = (t: TrendWord, lowerIsBetter = false) =>
+    t === 'new' ? '' : t === 'steady' ? 'usual' : (t === 'above usual') !== lowerIsBetter ? 'above usual' : 'below usual'
+  return (
+    <section aria-label="Recovery" className="glass mb-8 flex flex-col gap-3 rounded-3xl p-4 sm:flex-row sm:items-center sm:gap-6 md:px-6">
+      <div className="flex items-center gap-6">
+        <div className="flex items-center gap-2.5">
+          <BedDouble className="size-5 text-cardio" aria-hidden />
+          <div>
+            <div className="font-display text-xl leading-none font-black tabular-nums">{r.sleep === null ? '—' : `${r.sleep} h`}</div>
+            <div className="text-[11px] text-muted-foreground">
+              sleep{r.sleep7 !== null ? ` · 7-day avg ${r.sleep7} h` : ''}
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-2.5">
+          <HeartPulse className="size-5 text-train" aria-hidden />
+          <div>
+            <div className="font-display text-xl leading-none font-black tabular-nums">{r.rhr === null ? '—' : `${r.rhr} bpm`}</div>
+            <div className="text-[11px] text-muted-foreground">
+              resting HR{r.rhr7 !== null ? ` · 7-day avg ${r.rhr7}` : ''}{word(r.rhrTrend) ? ` · ${word(r.rhrTrend)}` : ''}
+            </div>
+          </div>
+        </div>
+      </div>
+      <p className="text-sm font-semibold sm:ml-auto sm:text-right">{r.note}</p>
+    </section>
+  )
+}
+
 function TodayCard() {
   const member = useMember()
   const key = weekKeyOf()
@@ -205,7 +238,7 @@ function TodayCard() {
   const fitness = week?.fitness[today]
   const macros = dayMacros(week?.nutrition[today])
 
-  const set = (field: 'steps' | 'burn', value: string) =>
+  const set = (field: 'steps' | 'burn' | 'sleep' | 'rhr', value: string) =>
     mutate((m) => {
       fitnessDraft(m, key, today)[field] = value
     })
@@ -219,6 +252,8 @@ function TodayCard() {
       <div className="mt-3 grid grid-cols-2 gap-3">
         <Field label="Steps" numeric value={fitness?.steps ?? ''} onChange={(v) => set('steps', v)} />
         <Field label="Calories burned" numeric unit="kcal" value={fitness?.burn ?? ''} onChange={(v) => set('burn', v)} />
+        <Field label="Sleep last night" numeric unit="h" value={fitness?.sleep ?? ''} onChange={(v) => set('sleep', v)} />
+        <Field label="Resting HR" numeric unit="bpm" value={fitness?.rhr ?? ''} onChange={(v) => set('rhr', v)} />
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
         <div className="rounded-xl bg-accent/70 p-3">
@@ -323,6 +358,8 @@ export function Dashboard() {
           <HeroCard title="Body" to="/progress" icon={PersonStanding} color="var(--body)" metric={bodyHero(member)} kind="body" />
         </Reveal>
       </section>
+
+      <RecoveryStrip />
 
       <section className="glass mb-8 flex flex-col gap-6 rounded-3xl p-5 md:flex-row md:items-center md:justify-between md:p-7">
         <div className="min-w-0">

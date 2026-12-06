@@ -51,6 +51,10 @@ export function weekMacros(week: WeekData | undefined): Macros {
 }
 
 export const dayBurn = (day: FitnessDay | undefined) => num(day?.burn) ?? 0
+/** Hours slept, or null when not logged (zero is not a night's sleep). */
+export const daySleep = (day: FitnessDay | undefined) => num(day?.sleep) || null
+/** Resting heart rate, bpm, or null when not logged. */
+export const dayRhr = (day: FitnessDay | undefined) => num(day?.rhr) || null
 export const daySteps = (day: FitnessDay | undefined) => num(day?.steps) ?? 0
 
 export const weekBurn = (week: WeekData | undefined) =>

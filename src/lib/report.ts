@@ -7,6 +7,8 @@ import {
   dayDistance,
   dayExercises,
   dayMacros,
+  dayRhr,
+  daySleep,
   daySteps,
   daySupersets,
   dayWorkingSets,
@@ -31,6 +33,8 @@ export const DEFAULT_TARGETS = {
   stepsPerDay: 10_000,
   /** Training days per 7 days. */
   trainingPerWeek: 5,
+  /** Hours of sleep a night. */
+  sleepHours: 7,
 }
 
 export type Rating = 'star' | 'good' | 'fair' | 'work' | 'none'
@@ -80,6 +84,12 @@ export interface PeriodTotals {
   exercises: number
   workingSets: number
   supersets: number
+  /** Nights with sleep logged, and their average hours. */
+  sleepNights: number
+  sleepAvg: number | null
+  /** Mornings with resting heart rate logged, and their average bpm. */
+  rhrDays: number
+  rhrAvg: number | null
   /** Per calendar day, for charts. */
   daily: {
     date: Date
@@ -93,6 +103,8 @@ export interface PeriodTotals {
     fiber: number
     cardio: number
     trained: boolean
+    sleep: number | null
+    rhr: number | null
   }[]
 }
 
@@ -121,6 +133,10 @@ export function periodTotals(member: Member, dates: Date[], today = new Date()):
     exercises: 0,
     workingSets: 0,
     supersets: 0,
+    sleepNights: 0,
+    sleepAvg: null,
+    rhrDays: 0,
+    rhrAvg: null,
     daily: [],
   }
   for (const date of dates) {
@@ -141,6 +157,8 @@ export function periodTotals(member: Member, dates: Date[], today = new Date()):
       fiber: macros.fiber,
       cardio: dayCardioMinutes(fitness),
       trained: hasTraining(fitness),
+      sleep: daySleep(fitness),
+      rhr: dayRhr(fitness),
     }
     totals.daily.push(row)
     totals.steps += row.steps
@@ -159,6 +177,12 @@ export function periodTotals(member: Member, dates: Date[], today = new Date()):
     if (hasFoodLogged(nutrition)) totals.foodDays++
     if (hasSupplementDose(nutrition)) totals.supplementDays++
   }
+  const sleeps = totals.daily.map((d) => d.sleep).filter((v): v is number => v !== null)
+  const rhrs = totals.daily.map((d) => d.rhr).filter((v): v is number => v !== null)
+  totals.sleepNights = sleeps.length
+  totals.sleepAvg = sleeps.length ? Math.round((sleeps.reduce((a, b) => a + b, 0) / sleeps.length) * 10) / 10 : null
+  totals.rhrDays = rhrs.length
+  totals.rhrAvg = rhrs.length ? Math.round(rhrs.reduce((a, b) => a + b, 0) / rhrs.length) : null
   return totals
 }
 
@@ -250,6 +274,19 @@ export function scorecard(member: Member, period: GoalPeriod, key: string, today
       pct: g.progress.achievedPct,
       rating: rate(g.progress.achievedPct),
       note: g.start !== null ? `Started at ${withUnit(g.start, g.metric.unit)}` : undefined,
+    })
+  }
+
+  if (t.sleepAvg !== null) {
+    const pct = pctOf(t.sleepAvg, DEFAULT_TARGETS.sleepHours)
+    items.push({
+      id: 'sleep',
+      label: 'Sleep',
+      actual: `${formatNumber(t.sleepAvg)} h a night`,
+      target: `${DEFAULT_TARGETS.sleepHours} h a night`,
+      pct,
+      rating: rate(pct),
+      note: `Average of ${t.sleepNights} logged ${t.sleepNights === 1 ? 'night' : 'nights'}`,
     })
   }
 

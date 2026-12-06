@@ -394,7 +394,7 @@ function SupplementsTable({ member, week }: { member: Member; week: WeekData }) 
 function SummaryTiles({ t, member, asOf }: { t: PeriodTotals; member: Member; asOf: string }) {
   const perDay = (v: number) => formatNumber(Math.round(v / Math.max(1, t.foodDays)), 0)
   return (
-    <Tiles>
+    <Tiles cols="sm:grid-cols-5">
       <Tile color={C.fitness} label="Steps" value={formatNumber(t.steps, 0)} note={`≈ ${formatNumber(Math.round(t.steps / t.daysElapsed), 0)} a day`} />
       <Tile color={C.fitness} label="Calories burned" value={withUnit(t.burn, 'kcal')} />
       <Tile color={C.fitness} label="Training days" value={`${t.trainingDays} / ${t.daysElapsed}`} note={`${t.exercises} exercises · ${t.workingSets} sets`} />
@@ -403,6 +403,8 @@ function SummaryTiles({ t, member, asOf }: { t: PeriodTotals; member: Member; as
       <Tile color={C.nutrition} label="Protein" value={withUnit(round1(t.protein), 'g')} note={t.foodDays ? `≈ ${perDay(t.protein)} g a logged day` : undefined} />
       <Tile color={C.body} label="Weight" value={withUnit(valueAsOf(member, 'weight', asOf), 'kg')} />
       <Tile color={C.body} label="Body fat" value={withUnit(valueAsOf(member, 'bf', asOf), '%')} />
+      <Tile color={C.cardio} label="Sleep" value={t.sleepAvg === null ? '—' : `${formatNumber(t.sleepAvg)} h`} note={t.sleepNights ? `a night · ${t.sleepNights} nights logged` : 'Not logged'} />
+      <Tile color={C.cardio} label="Resting HR" value={t.rhrAvg === null ? '—' : `${t.rhrAvg} bpm`} note={t.rhrDays ? `average · ${t.rhrDays} mornings` : 'Not logged'} />
     </Tiles>
   )
 }
@@ -461,7 +463,7 @@ function WeeklyReport({ member, weekKey, week }: { member: Member; weekKey: stri
 
   const days = DAY_INDEXES.map((d) => {
     const m = dayMacros(week.nutrition[d])
-    return { label: DAY_SHORT[d - 1], cal: m.cal, pro: m.pro, carb: m.carb, fat: m.fat, fiber: m.fiber, steps: t.daily[d - 1].steps, burn: t.daily[d - 1].burn, cardio: t.daily[d - 1].cardio }
+    return { label: DAY_SHORT[d - 1], cal: m.cal, pro: m.pro, carb: m.carb, fat: m.fat, fiber: m.fiber, steps: t.daily[d - 1].steps, burn: t.daily[d - 1].burn, cardio: t.daily[d - 1].cardio, sleep: t.daily[d - 1].sleep, rhr: t.daily[d - 1].rhr }
   })
   const timeline = physiqueTimeline(member)
     .filter(({ key }) => key <= weekKey)
@@ -503,7 +505,7 @@ function WeeklyReport({ member, weekKey, week }: { member: Member; weekKey: stri
       </Section>
 
       <Section title="Training, day by day" color={C.fitness}>
-        <Table head={['Day', 'Focus', 'Exercises', 'Sets', 'Supersets', 'Cardio', 'Burn', 'Steps']}>
+        <Table head={['Day', 'Focus', 'Exercises', 'Sets', 'Supersets', 'Cardio', 'Burn', 'Steps', 'Sleep', 'RHR']}>
           {DAY_INDEXES.map((d) => {
             const f = week.fitness[d]
             const trained = t.daily[d - 1].trained
@@ -525,6 +527,8 @@ function WeeklyReport({ member, weekKey, week }: { member: Member; weekKey: stri
                 </td>
                 <td className={TD}>{f?.burn || '—'}</td>
                 <td className={TD}>{f?.steps ? formatNumber(num(f.steps), 0) : '—'}</td>
+                <td className={TD}>{t.daily[d - 1].sleep === null ? '—' : `${formatNumber(t.daily[d - 1].sleep)} h`}</td>
+                <td className={TD}>{t.daily[d - 1].rhr ?? '—'}</td>
               </tr>
             )
           })}
@@ -602,6 +606,8 @@ function WeeklyReport({ member, weekKey, week }: { member: Member; weekKey: stri
         <div className="grid gap-2 md:grid-cols-2 print:grid-cols-2">
           <DailyBarChart theme="report" height={150} title="Steps" subtitle="Daily total" data={days} series={[{ key: 'steps', name: 'Steps' }]} target={10000} />
           <DailyBarChart theme="report" height={150} title="Calories burned" subtitle="Daily, kcal" unit="kcal" data={days} series={[{ key: 'burn', name: 'Burned', slot: 0 }]} />
+          <DailyBarChart theme="report" height={150} title="Sleep" subtitle="Daily, hours" unit="h" data={days} series={[{ key: 'sleep', name: 'Sleep', slot: 1 }]} target={7} />
+          <LineTrendChart theme="report" height={150} title="Resting heart rate" subtitle="Daily, bpm; lower usually means better recovered" unit="bpm" data={days} series={[{ key: 'rhr', name: 'Resting HR', slot: 0 }]} />
           <DailyBarChart theme="report" height={150} title="Calories eaten" subtitle="Daily, kcal" unit="kcal" data={days} series={[{ key: 'cal', name: 'Eaten', slot: 2 }]} />
           <DailyBarChart
             theme="report"
@@ -642,7 +648,7 @@ function MonthlyReport({ member, month }: { member: Member; month: string }) {
     return { key, w, days: inMonth.length }
   })
 
-  const daily = t.daily.map((d) => ({ label: d.label, steps: d.steps, burn: d.burn, cal: d.intake, pro: d.protein }))
+  const daily = t.daily.map((d) => ({ label: d.label, steps: d.steps, burn: d.burn, cal: d.intake, pro: d.protein, sleep: d.sleep, rhr: d.rhr }))
   const weekly = weekRows.map(({ key, w }) => ({
     label: `W${isoWeekNumber(key)}`,
     weight: valueAsOf(member, 'weight', key),
@@ -763,6 +769,8 @@ function MonthlyReport({ member, month }: { member: Member; month: string }) {
         <div className="grid gap-2 md:grid-cols-2 print:grid-cols-2">
           <DailyBarChart theme="report" height={150} title="Steps" subtitle="Each day of the month" data={daily} series={[{ key: 'steps', name: 'Steps' }]} target={10000} />
           <DailyBarChart theme="report" height={150} title="Calories burned" subtitle="Each day, kcal" unit="kcal" data={daily} series={[{ key: 'burn', name: 'Burned', slot: 0 }]} />
+          <DailyBarChart theme="report" height={150} title="Sleep" subtitle="Each day, hours" unit="h" data={daily} series={[{ key: 'sleep', name: 'Sleep', slot: 1 }]} target={7} />
+          <LineTrendChart theme="report" height={150} title="Resting heart rate" subtitle="Each day, bpm; lower usually means better recovered" unit="bpm" data={daily} series={[{ key: 'rhr', name: 'Resting HR', slot: 0 }]} />
           <DailyBarChart theme="report" height={150} title="Calories eaten" subtitle="Each day, kcal" unit="kcal" data={daily} series={[{ key: 'cal', name: 'Eaten', slot: 2 }]} />
           <DailyBarChart theme="report" height={150} title="Protein" subtitle="Each day, grams" unit="g" data={daily} series={[{ key: 'pro', name: 'Protein', slot: 2 }]} />
           <LineTrendChart theme="report" height={150} title="Weight" subtitle="By week, kg" unit="kg" data={weekly} series={[{ key: 'weight', name: 'Weight', slot: 1 }]} />

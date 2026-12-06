@@ -508,7 +508,7 @@ export function FitnessPage() {
   const session: Session = { week, day }
   const blocks = sessionBlocks(fitness?.strength ?? [])
 
-  const setField = (key: 'type' | 'burn' | 'steps' | 'notes', value: string) =>
+  const setField = (key: 'type' | 'burn' | 'steps' | 'notes' | 'sleep' | 'rhr', value: string) =>
     mutate((m) => {
       fitnessDraft(m, week, day)[key] = value
     })
@@ -548,7 +548,7 @@ export function FitnessPage() {
       </div>
 
       <SectionHeading title={DAY_LONG[day - 1]} description={formatDayMonth(dateOfDay(week, day))} />
-      <Panel className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <Panel className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Field
           label="Session / focus"
           placeholder="Push / Pull / Legs"
@@ -557,6 +557,22 @@ export function FitnessPage() {
         />
         <Field label="Calories burned" numeric unit="kcal" value={fitness?.burn ?? ''} onChange={(v) => setField('burn', v)} />
         <Field label="Steps" numeric value={fitness?.steps ?? ''} onChange={(v) => setField('steps', v)} />
+        <Field
+          label="Sleep last night"
+          numeric
+          unit="hours"
+          placeholder="7.5"
+          value={fitness?.sleep ?? ''}
+          onChange={(v) => setField('sleep', v)}
+        />
+        <Field
+          label="Resting heart rate"
+          numeric
+          unit="bpm"
+          placeholder="58"
+          value={fitness?.rhr ?? ''}
+          onChange={(v) => setField('rhr', v)}
+        />
         <Field
           label="Notes"
           placeholder="PR / recovery / observation"

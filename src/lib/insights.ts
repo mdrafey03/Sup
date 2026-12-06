@@ -188,3 +188,54 @@ export function bodyHero(member: Member): HeroMetric & { goal: number; projectio
     start,
   }
 }
+
+const sleepOn = (member: Member, date: Date) => num(member.weeks[weekKeyOf(date)]?.fitness[dayIndexOf(date)]?.sleep) || null
+const rhrOn = (member: Member, date: Date) => num(member.weeks[weekKeyOf(date)]?.fitness[dayIndexOf(date)]?.rhr) || null
+
+export interface Recovery {
+  sleep: number | null
+  rhr: number | null
+  sleep7: number | null
+  rhr7: number | null
+  sleepTrend: TrendWord
+  rhrTrend: TrendWord
+  /** One line on how recovered you look against your own usual. */
+  note: string
+}
+
+/**
+ * Last night's sleep and this morning's resting heart rate against your own 7- and
+ * 28-day averages. A resting heart rate above your usual, with short sleep, is the
+ * classic sign to train lighter today.
+ */
+export function recovery(member: Member, today = new Date()): Recovery {
+  const sleep = sleepOn(member, today)
+  const rhr = rhrOn(member, today)
+  const sleep7 = averageOver(member, lastDays(today, 7), sleepOn)
+  const rhr7 = averageOver(member, lastDays(today, 7), rhrOn)
+  const sleep28 = averageOver(member, lastDays(today, 28), sleepOn)
+  const rhr28 = averageOver(member, lastDays(today, 28), rhrOn)
+  // Heart rate moves in small steps, so 3 % either side already counts.
+  const rhrTrend: TrendWord =
+    rhr === null || rhr28 === null ? 'new' : rhr > rhr28 * 1.03 ? 'above usual' : rhr < rhr28 * 0.97 ? 'below usual' : 'steady'
+  const sleepTrend = trendWord(sleep, sleep28)
+  const note =
+    sleep === null && rhr === null
+      ? 'Log last night’s sleep and this morning’s resting heart rate.'
+      : rhrTrend === 'above usual' && (sleep ?? 8) < 7
+        ? 'Heart rate up and sleep short: keep today lighter.'
+        : rhrTrend === 'above usual'
+          ? 'Resting heart rate above your usual: watch recovery today.'
+          : (sleep ?? 8) < 6.5
+            ? 'Short night: prioritise sleep tonight.'
+            : 'Recovered well against your usual. Good day to push.'
+  return {
+    sleep,
+    rhr,
+    sleep7: sleep7 === null ? null : Math.round(sleep7 * 10) / 10,
+    rhr7: rhr7 === null ? null : Math.round(rhr7),
+    sleepTrend,
+    rhrTrend,
+    note,
+  }
+}
