@@ -21,7 +21,7 @@
     "MAX_VAULTS": "3",
     // WHOOP: the Client ID from developer-dashboard.whoop.com goes here. The Client
     // Secret never goes in this file; it is stored as a Worker secret (see START-HERE).
-    "WHOOP_CLIENT_ID": "",
+    "WHOOP_CLIENT_ID": "db1e7d3f-1f61-4488-b40b-32e250a3af03",
     // Must match the Redirect URL saved in the WHOOP app exactly.
     "WHOOP_REDIRECT_URI": "https://fittrack-sync.fittrack-sync.workers.dev/whoop/callback",
     // WHOOP's Sandbox tier allows 10 members until the app is reviewed.
