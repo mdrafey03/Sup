@@ -1,4 +1,4 @@
-import { ArrowRight, BedDouble, CircleCheck, CircleDashed, Cloud, Dumbbell, HeartPulse, KeyRound, Minus, PartyPopper, PersonStanding, Sparkles, Target, TrendingDown, TrendingUp, Utensils, X, type LucideIcon } from 'lucide-react'
+import { ArrowRight, BedDouble, CircleCheck, CircleDashed, ClipboardCheck, Cloud, Dumbbell, HeartPulse, KeyRound, Minus, PartyPopper, PersonStanding, Sparkles, Target, TrendingDown, TrendingUp, Utensils, X, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { LogoMark } from '@/components/brand/Logo'
@@ -39,7 +39,9 @@ import {
   weekBurn,
   weekMacros,
   weekSteps,
+  num,
 } from '@/lib/metrics'
+import { bodyScore, daySnapshot } from '@/lib/checkin'
 import { useSync } from '@/lib/sync/runtime'
 import type { GoalPeriod } from '@/lib/types'
 import { DAY_INDEXES } from '@/lib/types'
@@ -247,6 +249,47 @@ function RecoveryStrip() {
   )
 }
 
+/** Today's post-training check-in: its body score, and whether it has gone to the trainer. */
+function CheckInCard() {
+  const member = useMember()
+  const week = weekKeyOf()
+  const day = dayIndexOf()
+  const f = member.weeks[week]?.fitness[day]
+  const checkIn = f?.checkIn
+  const snap = daySnapshot(member, week, day)
+  const body = bodyScore(snap, checkIn?.ratings ?? {}, num(checkIn?.water))
+  const sent = checkIn?.sentAt
+  return (
+    <Link
+      to="/check-in"
+      className="glass lift mb-8 flex items-center gap-4 rounded-3xl p-4 transition-transform duration-200 md:px-6"
+    >
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-gradient text-primary-foreground">
+        <ClipboardCheck className="size-5" aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="font-display text-base font-extrabold">Daily check-in</div>
+        <div className="truncate text-xs text-muted-foreground">
+          {sent
+            ? `Sent to ${member.trainer?.name || 'your trainer'} at ${new Date(sent).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
+            : 'After training or before bed: rate how you feel, then send it to your trainer'}
+        </div>
+      </div>
+      {body.score !== null && (
+        <div className="text-right">
+          <div className="font-display text-2xl leading-none font-black tabular-nums">{body.score}</div>
+          <div className="text-[10px] font-semibold text-muted-foreground">body score</div>
+        </div>
+      )}
+      {sent ? (
+        <CircleCheck className="size-5 shrink-0 text-success" aria-label="Sent" />
+      ) : (
+        <ArrowRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+      )}
+    </Link>
+  )
+}
+
 function TodayCard() {
   const member = useMember()
   const key = weekKeyOf()
@@ -377,6 +420,8 @@ export function Dashboard() {
       </section>
 
       <RecoveryStrip />
+
+      <CheckInCard />
 
       <section className="glass mb-8 flex flex-col gap-6 rounded-3xl p-5 md:flex-row md:items-center md:justify-between md:p-7">
         <div className="min-w-0">

@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest'
+import { bodyScore, hydrationTarget, ratingBand, reportText, whatsappLink, type DaySnapshot } from '@/lib/checkin'
+import { blankMember } from '@/lib/factory'
+
+const snap = (over: Partial<DaySnapshot> = {}): DaySnapshot => ({
+  date: new Date(2026, 11, 7),
+  label: 'Monday, 7 Dec 2026',
+  trained: true,
+  focus: 'Push',
+  exercises: 5,
+  sets: 16,
+  supersets: 1,
+  cardioMinutes: 6,
+  distance: 1.2,
+  burn: 2900,
+  steps: 11000,
+  sleep: 7.5,
+  rhr: 56,
+  hrv: 70,
+  recovery: 72,
+  protein: 150,
+  calories: 2300,
+  weight: 78,
+  ...over,
+})
+
+describe('daily check-in', () => {
+  it('uses the trainer’s rating guide', () => {
+    expect([1, 3, 4, 6, 7, 8, 9, 10].map(ratingBand)).toEqual(['low', 'low', 'moderate', 'moderate', 'high', 'high', 'very high', 'very high'])
+  })
+
+  it('sets water from body weight, more on training days', () => {
+    expect(hydrationTarget(78, false)).toBe(2.7)
+    expect(hydrationTarget(78, true)).toBe(3.2)
+  })
+
+  it('scores a well-recovered day highly', () => {
+    const s = bodyScore(snap(), { energy: 8, soreness: 3, fatigue: 3, stress: 2, discomfort: 1 }, 3.2)
+    expect(s.score).toBeGreaterThanOrEqual(75)
+    expect(s.label).toBe('Recovered well')
+  })
+
+  it('flags a run-down day with clear advice', () => {
+    const s = bodyScore(snap({ recovery: 25, sleep: 5.5 }), { energy: 2, soreness: 9, fatigue: 9, stress: 8, discomfort: 7 }, 1.5)
+    expect(s.score).toBeLessThan(40)
+    expect(s.advice.join(' ')).toMatch(/water/)
+    expect(s.advice.join(' ')).toMatch(/soreness/i)
+    expect(s.advice.join(' ')).toMatch(/rest or recovery day/)
+  })
+
+  it('needs at least two inputs before giving a score', () => {
+    expect(bodyScore(snap({ recovery: null, sleep: null }), {}, null).score).toBeNull()
+  })
+
+  it('writes a WhatsApp-ready report to the trainer’s number', () => {
+    const text = reportText(blankMember('Rafey'), snap(), { intensity: 8, energy: 7 }, 3, 'Left shoulder tight')
+    expect(text).toMatch(/Workout intensity: 8\/10 \(high\)/)
+    expect(text).toMatch(/Hydration: 3 L of 3.2 L/)
+    expect(text).toMatch(/Left shoulder tight/)
+    expect(whatsappLink('hi there', '+91 98765 43210')).toBe('https://wa.me/919876543210?text=hi%20there')
+  })
+})

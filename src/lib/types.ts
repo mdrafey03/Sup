@@ -71,6 +71,8 @@ export interface FitnessDay {
   hrv?: string
   /** WHOOP recovery score that morning, 0–100. Filled by WHOOP sync only. */
   recovery?: string
+  /** The end-of-day check-in for the trainer. */
+  checkIn?: DailyCheckIn
   strength: Exercise[]
   cardio: CardioEntry[]
 }
@@ -327,6 +329,35 @@ export interface GoalEntry {
 export type GoalSet = Partial<Record<GoalMetricId, GoalEntry>>
 export type GoalPeriod = 'weekly' | 'monthly'
 
+/** 1–10 ratings from the trainer's guide: 1–3 low, 4–6 moderate, 7–8 high, 9–10 very high. */
+export const CHECKIN_RATINGS = [
+  { key: 'intensity', label: 'Workout intensity', hint: 'How hard was today’s session?', goodHigh: true },
+  { key: 'energy', label: 'Energy through the day', hint: 'How energetic did you feel?', goodHigh: true },
+  { key: 'soreness', label: 'Soreness', hint: 'Muscle soreness right now', goodHigh: false },
+  { key: 'fatigue', label: 'Fatigue', hint: 'How tired is your body?', goodHigh: false },
+  { key: 'stress', label: 'Stress', hint: 'Mental stress today', goodHigh: false },
+  { key: 'discomfort', label: 'Discomfort or pain', hint: 'Joints, niggles, anything off', goodHigh: false },
+] as const
+
+export type CheckInRating = (typeof CHECKIN_RATINGS)[number]['key']
+
+/** The daily post-training check-in. Numbers the logs or WHOOP already hold are not repeated here. */
+export interface DailyCheckIn {
+  /** Water drunk, litres. */
+  water?: string
+  ratings: Partial<Record<CheckInRating, number>>
+  notes?: string
+  /** When it was last sent to the trainer. */
+  sentAt?: string
+}
+
+/** Who receives the daily check-in. */
+export interface TrainerContact {
+  name: string
+  /** WhatsApp number with country code, digits only, e.g. 919876543210. */
+  whatsapp: string
+}
+
 /** A WHOOP band linked to this person, through the sync service. */
 export interface WhoopLink {
   /** Secret id of the link on the sync service; works only with this hub's sync login. */
@@ -349,6 +380,8 @@ export interface Member {
   id: string
   name: string
   whoop?: WhoopLink
+  /** Who this person's daily check-in goes to. */
+  trainer?: TrainerContact
   age: string
   weight: string
   bf: string

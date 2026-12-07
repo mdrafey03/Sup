@@ -44,6 +44,7 @@ const router = createHashRouter([
           { path: 'nutrition', ...page(() => import('@/pages/Nutrition'), 'NutritionPage') },
           { path: 'physique', ...page(() => import('@/pages/Physique'), 'PhysiquePage') },
           { path: 'progress', ...page(() => import('@/pages/Progress'), 'ProgressPage') },
+          { path: 'check-in', ...page(() => import('@/pages/CheckIn'), 'CheckInPage') },
           { path: 'instagram', ...page(() => import('@/pages/Instagram'), 'InstagramPage') },
           { path: 'report', ...page(() => import('@/pages/Report'), 'ReportPage') },
           { path: 'coach', ...page(() => import('@/pages/Coach'), 'CoachPage') },

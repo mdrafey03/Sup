@@ -18,6 +18,7 @@ import type { Member } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { mutate, useHub } from '@/store/hub'
 import { WhoopPanel } from '@/components/whoop/WhoopPanel'
+import { CheckInHistory } from '@/components/checkin/CheckInHistory'
 
 const RATING_TONE: Record<Rating, string> = {
   star: 'text-[var(--fuel)]',
@@ -420,6 +421,14 @@ export function CoachPage() {
       </section>
 
       <CheckInView key={selected.id} member={selected} />
+
+      <section className="mt-8">
+        <SectionHeading
+          title={`${selected.name || 'Client'}: daily check-ins`}
+          description="Last seven days of post-training reports. Amber marks a high soreness, fatigue or stress, or low energy."
+        />
+        <CheckInHistory member={selected} />
+      </section>
 
       <section className="mt-8">
         <SectionHeading title={`${selected.name || 'Client'}: devices`} description="Sleep, resting heart rate, HRV and recovery from their WHOOP band." />
