@@ -5,14 +5,15 @@ import { CHECKIN_RATINGS } from './types'
 
 /**
  * The daily post-training check-in: what the logs and WHOOP already know, what the
- * person rates on the trainer's 1–10 guide, and one "body score" that sums up how
+ * person rates on the trainer's 0–10 guide, and one "body score" that sums up how
  * recovered they are going into tomorrow.
  */
 
-export type Band = 'low' | 'moderate' | 'high' | 'very high'
+export type Band = 'none' | 'low' | 'moderate' | 'high' | 'very high'
 
-/** The trainer's guide: 1–3 low, 4–6 moderate, 7–8 high, 9–10 very high. */
+/** The trainer's guide, plus 0 for none: 1–3 low, 4–6 moderate, 7–8 high, 9–10 very high. */
 export function ratingBand(n: number): Band {
+  if (n <= 0) return 'none'
   if (n <= 3) return 'low'
   if (n <= 6) return 'moderate'
   if (n <= 8) return 'high'
@@ -101,7 +102,8 @@ export function bodyScore(snap: DaySnapshot, ratings: Partial<Record<CheckInRati
   if (water !== null) parts.push({ label: 'Hydration', value: clamp((water / target) * 100), weight: 10 })
   const feel = CHECKIN_RATINGS.filter((r) => r.key !== 'intensity' && ratings[r.key] !== undefined).map((r) => {
     const n = ratings[r.key]!
-    return r.goodHigh ? n * 10 : (11 - n) * 10
+    // 0–10 maps straight onto 0–100: no soreness at all is a full 100.
+    return r.goodHigh ? n * 10 : (10 - n) * 10
   })
   if (feel.length) parts.push({ label: 'How you feel', value: clamp(feel.reduce((a, b) => a + b, 0) / feel.length), weight: 40 })
 
@@ -172,7 +174,7 @@ export function reportText(member: Member, snap: DaySnapshot, ratings: Partial<R
   if (snap.rhr !== null) lines.push(`Resting HR: ${snap.rhr} bpm${snap.hrv !== null ? ` · HRV ${snap.hrv} ms` : ''}`)
   lines.push(`Hydration: ${water !== null ? `${formatNumber(water)} L of ${body.hydrationTarget} L` : 'not logged'}`)
   lines.push('')
-  lines.push('*How I feel* (1–3 low, 4–6 moderate, 7–8 high, 9–10 very high)')
+  lines.push('*How I feel* (0 none, 1–3 low, 4–6 moderate, 7–8 high, 9–10 very high)')
   for (const r of CHECKIN_RATINGS) {
     if (r.key === 'intensity') continue
     const n = ratings[r.key]

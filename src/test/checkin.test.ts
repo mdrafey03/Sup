@@ -25,8 +25,23 @@ const snap = (over: Partial<DaySnapshot> = {}): DaySnapshot => ({
 })
 
 describe('daily check-in', () => {
-  it('uses the trainer’s rating guide', () => {
-    expect([1, 3, 4, 6, 7, 8, 9, 10].map(ratingBand)).toEqual(['low', 'low', 'moderate', 'moderate', 'high', 'high', 'very high', 'very high'])
+  it('uses the trainer’s rating guide, with 0 for none', () => {
+    expect([0, 1, 3, 4, 6, 7, 8, 9, 10].map(ratingBand)).toEqual([
+      'none',
+      'low',
+      'low',
+      'moderate',
+      'moderate',
+      'high',
+      'high',
+      'very high',
+      'very high',
+    ])
+  })
+
+  it('treats no pain at all as a perfect score for that part', () => {
+    const none = bodyScore(snap({ recovery: null, sleep: null }), { soreness: 0, discomfort: 0, stress: 0, fatigue: 0, energy: 10 }, 3.2)
+    expect(none.parts.find((p) => p.label === 'How you feel')?.value).toBe(100)
   })
 
   it('sets water from body weight, more on training days', () => {

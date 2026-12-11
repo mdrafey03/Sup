@@ -329,7 +329,7 @@ export interface GoalEntry {
 export type GoalSet = Partial<Record<GoalMetricId, GoalEntry>>
 export type GoalPeriod = 'weekly' | 'monthly'
 
-/** 1–10 ratings from the trainer's guide: 1–3 low, 4–6 moderate, 7–8 high, 9–10 very high. */
+/** 0–10 ratings from the trainer's guide: 0 none, 1–3 low, 4–6 moderate, 7–8 high, 9–10 very high. */
 export const CHECKIN_RATINGS = [
   { key: 'intensity', label: 'Workout intensity', hint: 'How hard was today’s session?', goodHigh: true },
   { key: 'energy', label: 'Energy through the day', hint: 'How energetic did you feel?', goodHigh: true },

@@ -13,13 +13,14 @@ import { cn } from '@/lib/utils'
 import { fitnessDraft, mutate, useMember, useSelectedWeek, useWeekData } from '@/store/hub'
 
 const BAND_STYLE: Record<Band, string> = {
+  none: 'bg-foreground text-background',
   low: 'bg-fuel text-white',
   moderate: 'bg-cardio text-white',
   high: 'bg-[#e8a33d] text-[#2b1d00]',
   'very high': 'bg-train text-white',
 }
 
-/** Ten tap targets for one 1–10 rating, coloured by the trainer's bands. */
+/** Eleven tap targets for one 0–10 rating (0 = none), coloured by the trainer's bands. */
 function RatingRow({
   label,
   hint,
@@ -44,8 +45,8 @@ function RatingRow({
           </span>
         )}
       </div>
-      <div role="radiogroup" aria-label={label} className="grid grid-cols-10 gap-1">
-        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
+      <div role="radiogroup" aria-label={label} className="grid grid-cols-11 gap-1">
+        {Array.from({ length: 11 }, (_, i) => i).map((n) => {
           const selected = value === n
           return (
             <button
@@ -56,7 +57,7 @@ function RatingRow({
               aria-label={`${n}, ${ratingBand(n)}`}
               onClick={() => onChange(selected ? undefined : n)}
               className={cn(
-                'h-10 cursor-pointer rounded-lg text-sm font-bold tabular-nums transition-colors',
+                'h-10 cursor-pointer rounded-lg text-xs font-bold tabular-nums transition-colors sm:text-sm',
                 selected ? BAND_STYLE[ratingBand(n)] : 'bg-muted text-muted-foreground hover:text-foreground',
               )}
             >
@@ -231,7 +232,7 @@ export function CheckInPage() {
       </section>
 
       <section className="mb-6">
-        <SectionHeading title="How you feel" description="1–3 low · 4–6 moderate · 7–8 high · 9–10 very high. Tap again to clear." />
+        <SectionHeading title="How you feel" description="0 none · 1–3 low · 4–6 moderate · 7–8 high · 9–10 very high. Tap again to clear." />
         <Panel className="grid gap-5 md:grid-cols-2">
           {CHECKIN_RATINGS.map((r) => (
             <RatingRow key={r.key} label={r.label} hint={r.hint} value={checkIn.ratings[r.key]} onChange={(n) => setRating(r.key, n)} />
