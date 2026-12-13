@@ -44,7 +44,7 @@ export function SendBar({
     if (!ref.current) return
     setBusy(true)
     try {
-      const outcome = await shareCardImage(ref.current, fileName, text)
+      const outcome = await shareCardImage(ref.current, fileName)
       if (outcome === 'shared') onSent()
       if (outcome === 'downloaded') {
         onSent()
@@ -73,7 +73,7 @@ export function SendBar({
     <div className="grid gap-4 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start">
       {/* The preview is the exact card that gets sent; it scrolls sideways on very small screens. */}
       <div className="-mx-1 overflow-x-auto px-1 pb-1">
-        <div className="w-[420px] shrink-0 shadow-[0_20px_60px_-20px_rgb(0_0_0/0.6)]" style={{ borderRadius: 24 }}>
+        <div className="w-[440px] shrink-0 shadow-[0_20px_60px_-20px_rgb(0_0_0/0.6)]" style={{ borderRadius: 24 }}>
           {card(ref)}
         </div>
       </div>

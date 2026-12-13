@@ -82,10 +82,20 @@ export interface GoalRow {
   /** Share of the target reached; for a limit, how far under it stayed. */
   pct: number | null
   status: GoalStatus
+  /** Worked out by the app (weight, weight goal), not typed. */
+  auto: boolean
+  /** How far from the target, in words: "4 g under", "450 kcal over", "on target". */
+  gap: string | null
+  /** Over a limit, or under a target: the direction that matters for the trainer. */
+  gapTone: 'good' | 'bad' | 'neutral'
+  /** For a limit (calories, carbs): staying under is the aim. */
+  limit: boolean
 }
 
 export interface DayReview {
   rows: GoalRow[]
+  /** What the automatic targets were worked out from, for the report's footnote. */
+  basis: string | null
   habits: DailyHabit[]
   /** Numeric goals hit and habits done, out of everything set. */
   done: number
@@ -138,6 +148,12 @@ export function reviewDay(member: Member, week: WeekKey, day: DayIndex, plan: Da
     } else if (final) {
       status = 'missed'
     }
+    const diff = actual === null ? null : actual - target
+    const small = (n: number) => Math.abs(n) < (t.unit === 'L' || t.unit === 'h' ? 0.05 : 0.5)
+    const gap =
+      diff === null ? null : small(diff) ? 'on target' : `${fmt(Math.abs(diff), t.unit)} ${diff > 0 ? 'over' : 'under'}`
+    const gapTone: GoalRow['gapTone'] =
+      diff === null || small(diff) ? 'neutral' : t.limit ? (diff > 0 ? 'bad' : 'good') : diff > 0 ? 'good' : 'bad'
     rows.push({
       key: t.key,
       label: t.label,
@@ -146,6 +162,10 @@ export function reviewDay(member: Member, week: WeekKey, day: DayIndex, plan: Da
       actual: actual === null ? '—' : fmt(actual, t.unit),
       pct,
       status,
+      auto: num(plan.targets[t.key]) === null && auto[t.key] !== undefined,
+      gap,
+      gapTone,
+      limit: t.limit,
     })
   }
   const session = plan.session?.trim()
@@ -161,39 +181,82 @@ export function reviewDay(member: Member, week: WeekKey, day: DayIndex, plan: Da
       actual: trained ? member.weeks[week]?.fitness[day]?.type || 'Trained' : rest ? 'Rested' : 'Not logged',
       pct: null,
       status,
+      auto: false,
+      gap: null,
+      gapTone: 'neutral',
+      limit: false,
     })
   }
   const habits = plan.habits.filter((h) => h.label.trim())
   const done = rows.filter((r) => r.status === 'hit').length + habits.filter((h) => h.done).length
   const total = rows.length + habits.length
-  return { rows, habits, done, total, score: total ? Math.round((done / total) * 100) : null }
+  const basis = rows.some((r) => r.auto) ? autoBasis(member, week) : null
+  return { rows, basis, habits, done, total, score: total ? Math.round((done / total) * 100) : null }
+}
+
+/**
+ * One sentence on where the automatic targets came from, so the trainer knows they
+ * weren't typed: the latest weight, this week's weight goal, and the maintenance figure.
+ */
+export function autoBasis(member: Member, week: WeekKey) {
+  const t = nutritionTargets(member, week)
+  if (!t) return null
+  const goal = num(member.goals.weekly[week]?.weight?.target)
+  const parts = [
+    `latest weight ${t.weight} kg${t.bodyFat !== null ? ` (${t.bodyFat}% body fat)` : ''}`,
+    goal !== null ? `this week's goal of ${goal} kg` : null,
+    `maintenance ${t.maintenance.toLocaleString('en-IN')} kcal (${t.source === 'whoop' ? 'measured by WHOOP' : 'estimated'})`,
+  ].filter(Boolean)
+  return `Auto targets are worked out from ${parts.join(', ')}: eat 20% under maintenance, protein 2.3 g per kg${
+    goal !== null ? ', steps to close the gap to the weight goal' : ''
+  }.`
 }
 
 export const STATUS_MARK: Record<GoalStatus, string> = { hit: '✅', close: '🟡', missed: '❌', open: '⏳' }
 
-/** The morning message: today's commitments, for the trainer. */
+const RULE = '━━━━━━━━━━━━━━━━━━'
+const section = (icon: string, title: string) => ['', RULE, `${icon} *${title.toUpperCase()}*`]
+const TARGET_ICON: Record<string, string> = {
+  steps: '👣',
+  water: '💧',
+  protein: '🍗',
+  carbs: '🌾',
+  calories: '🍽️',
+  burn: '🔥',
+  sleep: '😴',
+  session: '🏋️',
+}
+
+/** The morning message: today's commitments, laid out with WhatsApp formatting. */
 export function planText(member: Member, date: string, plan: DailyPlan, review: DayReview) {
-  const lines = [`*Today's goals · ${member.name || 'Client'}*`, date, '']
-  if (plan.focus?.trim()) lines.push(`🎯 Focus: ${plan.focus.trim()}`, '')
+  const lines = ["🌅 *TODAY'S GOALS*", `*${member.name || 'Client'}* · _${date}_`, RULE]
+  if (plan.focus?.trim()) lines.push(`🎯 *Focus:* _${plan.focus.trim()}_`)
   if (review.rows.length) {
-    lines.push('*Targets*')
-    for (const r of review.rows) lines.push(`• ${r.label}: ${r.target}`)
-    lines.push('')
+    lines.push(...section('📊', 'Targets'))
+    for (const r of review.rows) lines.push(`${TARGET_ICON[r.key] ?? '•'} ${r.label}: *${r.target}*${r.auto ? ' _✦ auto_' : ''}`)
   }
   if (review.habits.length) {
-    lines.push('*Habits*')
-    for (const h of review.habits) lines.push(`☐ ${h.label}`)
-    lines.push('')
+    lines.push(...section('✅', 'Habits'))
+    for (const h of review.habits) lines.push(`⬜ ${h.label}`)
   }
-  lines.push('Report tonight. Sent from Fit Track')
+  if (review.basis) lines.push('', `_✦ ${review.basis}_`)
+  lines.push('', '_Full report tonight · Fit Track_')
   return lines.join('\n')
 }
 
-/** The goals part of the night report: each target with what happened. */
+/** The goals part of the night report: each target with what happened, then habits. */
 export function goalsLines(review: DayReview) {
   if (!review.total) return []
-  const lines = [`*Goals: ${review.done}/${review.total} hit*`]
-  for (const r of review.rows) lines.push(`${STATUS_MARK[r.status]} ${r.label}: ${r.actual} (goal ${r.target})`)
-  for (const h of review.habits) lines.push(`${h.done ? '✅' : '❌'} ${h.label}`)
+  const lines = [...section('🎯', `Goals vs actual · ${review.done}/${review.total} hit`)]
+  for (const r of review.rows) {
+    const arrow = r.gapTone === 'good' ? '↑' : r.gapTone === 'bad' ? '↓' : '•'
+    const gap = r.gap ? ` ${arrow} _${r.gap}_` : ''
+    lines.push(`${STATUS_MARK[r.status]} *${r.label}* ${r.actual} _(goal ${r.target}${r.auto ? ' ✦auto' : ''})_${gap}`)
+  }
+  if (review.habits.length) {
+    lines.push('', '*Habits*')
+    for (const h of review.habits) lines.push(`${h.done ? '☑️' : '⬜'} ${h.done ? h.label : `~${h.label}~`}`)
+  }
+  if (review.basis) lines.push('', `_✦ ${review.basis}_`)
   return lines
 }

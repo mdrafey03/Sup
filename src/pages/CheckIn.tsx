@@ -119,7 +119,15 @@ export function CheckInPage() {
   const markSent = () => edit((c) => void (c.sentAt = new Date().toISOString()))
   const toggleHabit = (index: number) => editPlan(member, week, day, (p) => void (p.habits[index].done = !p.habits[index].done))
 
-  const text = reportText(member, snap, checkIn.ratings, water, checkIn.notes ?? '', goalsLines(review))
+  const text = reportText(
+    member,
+    snap,
+    checkIn.ratings,
+    water,
+    checkIn.notes ?? '',
+    goalsLines(review),
+    review.total ? `${review.done}/${review.total}` : undefined,
+  )
 
   const scoreColor =
     body.score === null ? 'var(--muted-foreground)' : body.score >= 75 ? 'var(--success)' : body.score >= 55 ? 'var(--cardio)' : body.score >= 40 ? 'var(--warning)' : 'var(--destructive)'

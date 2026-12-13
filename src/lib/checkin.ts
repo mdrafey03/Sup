@@ -146,60 +146,74 @@ export function bodyScore(snap: DaySnapshot, ratings: Partial<Record<CheckInRati
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-/** The message sent to the trainer: short lines, readable in WhatsApp. */
+/** A WhatsApp section heading: icon, bold capitals, and a rule above it. */
+export const waSection = (icon: string, title: string) => ['', '━━━━━━━━━━━━━━━━━━', `${icon} *${title.toUpperCase()}*`]
+
+/**
+ * The night report as WhatsApp text, laid out with WhatsApp's own formatting: *bold*,
+ * _italic_, quotes (> ) and emoji checkboxes, so it reads like a designed report.
+ */
 export function reportText(
   member: Member,
   snap: DaySnapshot,
   ratings: Partial<Record<CheckInRating, number>>,
   water: number | null,
   notes: string,
-  /** The day's goals result, placed right after the body score. */
+  /** The day's goals block (from goalsLines), placed right after the scores. */
   goals: string[] = [],
+  /** "9/12" when the day had goals, for the header. */
+  goalsHit?: string,
 ) {
   const body = bodyScore(snap, ratings, water)
+  const rated = (n: number | undefined) => (n === undefined ? '_not rated_' : `*${n}/10* _${ratingBand(n)}_`)
   const lines: string[] = []
-  lines.push(`*Daily fitness check-in · ${member.name || 'Client'}*`)
-  lines.push(snap.label)
-  lines.push('')
-  if (body.score !== null) lines.push(`Body score: *${body.score}/100*, ${body.label.toLowerCase()}`)
-  lines.push('')
-  if (goals.length) lines.push(...goals, '')
-  lines.push('*Training*')
+
+  lines.push('📋 *DAILY REPORT*')
+  lines.push(`*${member.name || 'Client'}* · _${snap.label}_`)
+  lines.push('━━━━━━━━━━━━━━━━━━')
+  if (body.score !== null) lines.push(`💪 Body score: *${body.score}/100* · _${body.label}_`)
+  if (goalsHit) lines.push(`🎯 Goals hit: *${goalsHit}*`)
+  lines.push(`⚡ Training load: _${body.load}_`)
+
+  if (goals.length) lines.push(...goals)
+
+  lines.push(...waSection('🏋️', 'Training'))
   if (snap.trained) {
     lines.push(
-      `${snap.focus ? `${snap.focus}: ` : ''}${plural(snap.exercises, 'exercise')}, ${plural(snap.sets, 'set')}${snap.supersets ? `, ${plural(snap.supersets, 'superset')}` : ''}`,
+      `• ${snap.focus ? `*${snap.focus}* · ` : ''}${plural(snap.exercises, 'exercise')} · ${plural(snap.sets, 'set')}${snap.supersets ? ` · ${plural(snap.supersets, 'superset')}` : ''}`,
     )
-    if (snap.cardioMinutes) lines.push(`Cardio: ${formatNumber(snap.cardioMinutes)} min${snap.distance ? `, ${formatNumber(snap.distance)} km` : ''}`)
+    if (snap.cardioMinutes) lines.push(`• Cardio *${formatNumber(snap.cardioMinutes)} min*${snap.distance ? ` · ${formatNumber(snap.distance)} km` : ''}`)
   } else {
-    lines.push('Rest day')
+    lines.push('• _Rest day_')
   }
-  lines.push(`Workout intensity: ${ratings.intensity !== undefined ? `${ratings.intensity}/10 (${ratingBand(ratings.intensity)})` : 'not rated'}`)
-  if (snap.burn !== null) lines.push(`Calories burned: ${formatNumber(snap.burn, 0)} kcal`)
-  if (snap.steps !== null) lines.push(`Steps: ${formatNumber(snap.steps, 0)}`)
-  lines.push('')
-  lines.push('*Recovery*')
-  lines.push(`Sleep: ${snap.sleep !== null ? `${snap.sleep} h` : 'not logged'}`)
-  if (snap.recovery !== null) lines.push(`WHOOP recovery: ${snap.recovery}%`)
-  if (snap.rhr !== null) lines.push(`Resting HR: ${snap.rhr} bpm${snap.hrv !== null ? ` · HRV ${snap.hrv} ms` : ''}`)
-  lines.push(`Hydration: ${water !== null ? `${formatNumber(water)} L of ${body.hydrationTarget} L` : 'not logged'}`)
-  lines.push('')
-  lines.push('*How I feel* (0 none, 1–3 low, 4–6 moderate, 7–8 high, 9–10 very high)')
+  lines.push(`• Intensity ${rated(ratings.intensity)}`)
+  if (snap.burn !== null || snap.steps !== null) {
+    lines.push(`• ${[snap.burn !== null && `Burned *${formatNumber(snap.burn, 0)} kcal*`, snap.steps !== null && `Steps *${formatNumber(snap.steps, 0)}*`].filter(Boolean).join(' · ')}`)
+  }
+
+  lines.push(...waSection('😴', 'Recovery'))
+  lines.push(`• Sleep ${snap.sleep !== null ? `*${snap.sleep} h*` : '_not logged_'}${snap.recovery !== null ? ` · Recovery *${snap.recovery}%*` : ''}`)
+  if (snap.rhr !== null) lines.push(`• Resting HR *${snap.rhr} bpm*${snap.hrv !== null ? ` · HRV *${snap.hrv} ms*` : ''}`)
+  lines.push(`• Water ${water !== null ? `*${formatNumber(water)} / ${body.hydrationTarget} L*` : '_not logged_'}`)
+
+  lines.push(...waSection('🧠', 'How I feel'))
   for (const r of CHECKIN_RATINGS) {
     if (r.key === 'intensity') continue
-    const n = ratings[r.key]
-    lines.push(`${r.label}: ${n !== undefined ? `${n}/10 (${ratingBand(n)})` : '–'}`)
+    lines.push(`• ${r.label}: ${rated(ratings[r.key])}`)
   }
+  lines.push('_0 none · 1–3 low · 4–6 moderate · 7–8 high · 9–10 very high_')
   if (notes.trim()) {
     lines.push('')
-    lines.push(`*Notes:* ${notes.trim()}`)
+    lines.push(`> 📝 ${notes.trim()}`)
   }
+
   if (body.advice.length) {
-    lines.push('')
-    lines.push('*For tomorrow*')
-    for (const a of body.advice) lines.push(`• ${a}`)
+    lines.push(...waSection('🔜', 'For tomorrow'))
+    body.advice.forEach((a, i) => lines.push(`${i + 1}. ${a}`))
   }
+
   lines.push('')
-  lines.push('Sent from Fit Track')
+  lines.push('_Sent from Fit Track_')
   return lines.join('\n')
 }
 

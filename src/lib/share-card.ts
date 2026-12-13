@@ -12,12 +12,13 @@ export async function cardImage(node: HTMLElement, name: string) {
  * the trainer's chat), with the text attached. Where images can't be shared (most
  * desktops) the picture downloads instead, ready to drop into the chat.
  */
-export async function shareCardImage(node: HTMLElement, name: string, text: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
+export async function shareCardImage(node: HTMLElement, name: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
   const file = await cardImage(node, name)
   const nav: Navigator = navigator
   if (typeof nav.canShare === 'function' && nav.canShare({ files: [file] })) {
     try {
-      await nav.share({ files: [file], text, title: name })
+      // The picture alone: no caption, so the chat shows just the card.
+      await nav.share({ files: [file] })
       return 'shared'
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled'

@@ -68,10 +68,12 @@ describe('daily check-in', () => {
   })
 
   it('writes a WhatsApp-ready report to the trainer’s number', () => {
-    const text = reportText(blankMember('Rafey'), snap(), { intensity: 8, energy: 7 }, 3, 'Left shoulder tight')
-    expect(text).toMatch(/Workout intensity: 8\/10 \(high\)/)
-    expect(text).toMatch(/Hydration: 3 L of 3.2 L/)
-    expect(text).toMatch(/Left shoulder tight/)
+    const text = reportText(blankMember('Rafey'), snap(), { intensity: 8, energy: 7 }, 3, 'Left shoulder tight', [], '9/12')
+    expect(text).toMatch(/📋 \*DAILY REPORT\*/)
+    expect(text).toMatch(/Intensity \*8\/10\* _high_/)
+    expect(text).toMatch(/Water \*3 \/ 3.2 L\*/)
+    expect(text).toMatch(/Goals hit: \*9\/12\*/)
+    expect(text).toMatch(/^> 📝 Left shoulder tight$/m)
     expect(whatsappLink('hi there', '+91 98765 43210')).toBe('https://wa.me/919876543210?text=hi%20there')
   })
 })
