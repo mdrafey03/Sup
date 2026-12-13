@@ -44,8 +44,10 @@ export function autoTargets(member: Member, week: WeekKey, day: DayIndex): Parti
   const out: Partial<Record<DailyTargetKey, number>> = {}
   if (weight) out.water = hydrationTarget(weight, trained || !/^rest/i.test(member.weeks[week]?.fitness[day]?.plan?.session ?? ''))
   if (t) Object.assign(out, { protein: t.protein, carbs: t.carbs, calories: t.calories, burn: t.burn })
+  // Daily steps always come from the week: its steps target (typed, or set by the weight
+  // goal) spread over seven days, else 10,000.
   const steps = resolveGoals(member, 'weekly', week).find((g) => g.metric.id === 'steps')
-  if (steps?.isAutoTarget && steps.target) out.steps = Math.round(steps.target / 7 / 500) * 500
+  out.steps = steps?.target ? Math.round(steps.target / 7 / 500) * 500 : DEFAULT_TARGETS.stepsPerDay
   return out
 }
 
@@ -56,14 +58,9 @@ export function effectiveTarget(plan: DailyPlan, auto: Partial<Record<DailyTarge
 }
 
 /** Sensible starting targets. Nutrition and water are left out: they're automatic. */
-export function defaultTemplate(member: Member, week: WeekKey): DailyTemplate {
-  const steps = resolveGoals(member, 'weekly', week).find((g) => g.metric.id === 'steps')
-  const targets: DailyTemplate['targets'] = { sleep: '8' }
-  // A typed weekly steps goal sets the daily number; a weight goal makes it automatic;
-  // with neither, 10,000 a day.
-  if (steps?.target && !steps.isAutoTarget) targets.steps = String(Math.round(steps.target / 7 / 500) * 500)
-  else if (!steps?.isAutoTarget) targets.steps = String(DEFAULT_TARGETS.stepsPerDay)
-  return { targets, habits: DEFAULT_HABITS }
+export function defaultTemplate(_member: Member, _week: WeekKey): DailyTemplate {
+  // Steps aren't stored: they follow the week's steps goal every day (see autoTargets).
+  return { targets: { sleep: '8' }, habits: DEFAULT_HABITS }
 }
 
 /** A fresh plan for a day, from the person's standing template. */

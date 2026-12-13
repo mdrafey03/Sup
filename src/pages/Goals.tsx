@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, CopyPlus, Footprints, TriangleAlert } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CopyPlus, Footprints, Sparkles, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Field } from '@/components/shared/fields'
 import { GOAL_ICONS, GoalMeter, goalStatus, goalValueLine, toneClass } from '@/components/shared/goals'
@@ -104,6 +104,14 @@ function GoalCard({ goal, period, periodKey }: { goal: ResolvedGoal; period: Goa
         />
       </div>
       <p className="-mt-2 text-xs text-muted-foreground">{achievedHint}</p>
+      {/* A typed target blocks the automatic one; this puts automatic back. */}
+      {!goal.isAutoTarget && goal.autoTargetValue != null && entry.target?.trim() && (
+        <Button variant="outline" size="sm" className="-mt-1 self-start" onClick={() => update('target', '')}>
+          <Sparkles aria-hidden />
+          Use auto target ({formatNumber(goal.autoTargetValue, 0)}
+          {metric.unit ? ` ${metric.unit}` : ''})
+        </Button>
+      )}
     </Panel>
   )
 }
@@ -114,10 +122,36 @@ function WeightToSteps({ goals, period }: { goals: ResolvedGoal[]; period: GoalP
   const week = useSelectedWeek()
   const weight = goals.find((g) => g.metric.id === 'weight')
   const steps = goals.find((g) => g.metric.id === 'steps')
-  if (!weight?.target || !steps?.isAutoTarget) return null
+  if (!steps) return null
+  if (!weight?.target) {
+    return (
+      <Panel className="mb-5 flex items-start gap-2 text-sm">
+        <Footprints className="mt-0.5 size-4 shrink-0 text-train" aria-hidden />
+        <p>
+          <span className="font-semibold">Want steps set for you?</span>{' '}
+          <span className="text-muted-foreground">
+            Type a target on the Weight card below (for example 81 kg) and the steps target works itself out from it.
+          </span>
+        </p>
+      </Panel>
+    )
+  }
   const plan = stepsForWeightGoal(member, week, weight.target, steps.days)
   if (!plan) return null
   const n = (v: number) => v.toLocaleString('en-IN')
+  if (!steps.isAutoTarget) {
+    return (
+      <Panel className="mb-5 flex items-start gap-2 text-sm">
+        <Footprints className="mt-0.5 size-4 shrink-0 text-train" aria-hidden />
+        <p>
+          <span className="font-semibold">Your weight goal suggests {n(plan.stepsPerDay)} steps a day.</span>{' '}
+          <span className="text-muted-foreground">
+            A typed steps target is in use instead. Press “Use auto target” on the Steps card to switch to the automatic one.
+          </span>
+        </p>
+      </Panel>
+    )
+  }
   return (
     <Panel className={cn('mb-5 flex flex-col gap-2 text-sm', plan.aggressive && 'border-warning/60')}>
       <div className="flex items-center gap-2 font-display text-base font-extrabold">

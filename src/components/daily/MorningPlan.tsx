@@ -76,7 +76,27 @@ export function MorningPlan({ member, week, day, dateLabel }: { member: Member; 
                 numeric
                 unit={t.unit}
                 placeholder={isAuto && autoValue !== undefined ? formatNumber(autoValue, 1) : 'Not set'}
-                hint={isAuto && !typed && autoValue !== undefined ? <span className="inline-flex items-center gap-1"><Sparkles className="size-3" aria-hidden />Auto from weight</span> : undefined}
+                hint={
+                  isAuto && autoValue !== undefined ? (
+                    typed.trim() ? (
+                      // Typed over the automatic value: show what it should be, and undo in one tap.
+                      <button
+                        type="button"
+                        onClick={() => edit((p) => void delete p.targets[t.key])}
+                        className="inline-flex cursor-pointer items-center gap-1 font-semibold text-primary hover:underline"
+                      >
+                        <Sparkles className="size-3" aria-hidden />
+                        Use auto ({formatNumber(autoValue, 1)}
+                        {t.unit ? ` ${t.unit}` : ''})
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-1">
+                        <Sparkles className="size-3" aria-hidden />
+                        {t.key === 'steps' ? 'Auto from weekly steps goal' : 'Auto from weight'}
+                      </span>
+                    )
+                  ) : undefined
+                }
                 value={typed}
                 onChange={(v) => edit((p) => void (p.targets[t.key] = v))}
               />

@@ -15,9 +15,16 @@ describe('daily goals', () => {
   it('starts from research-based targets, with nutrition and water following the weight', () => {
     const m = member()
     const t = defaultTemplate(m, WEEK)
-    expect(t.targets).toEqual({ steps: '10000', sleep: '8' })
+    // Only sleep is stored; steps, nutrition and water all work themselves out.
+    expect(t.targets).toEqual({ sleep: '8' })
     expect(t.habits.length).toBeGreaterThanOrEqual(5)
-    expect(autoTargets(m, WEEK, 1)).toMatchObject({ water: 3.2, protein: 180 })
+    expect(autoTargets(m, WEEK, 1)).toMatchObject({ steps: 10000, water: 3.2, protein: 180 })
+  })
+
+  it('takes daily steps from the week’s steps goal, typed or set by the weight goal', () => {
+    const m = member()
+    m.goals.weekly[WEEK] = { steps: { target: '84000' } }
+    expect(autoTargets(m, WEEK, 1).steps).toBe(12000)
   })
 
   it('lets a typed number override the automatic one', () => {

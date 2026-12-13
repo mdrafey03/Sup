@@ -67,7 +67,10 @@ describe('automatic nutrition targets', () => {
     expect(steps.isAutoTarget).toBe(true)
     expect(autoTargets(m, WEEK, 1).steps).toBe(Math.round(steps.target! / 7 / 500) * 500)
     m.goals.weekly[WEEK].steps = { target: '70000' }
-    expect(resolveGoals(m, 'weekly', WEEK).find((g) => g.metric.id === 'steps')!.target).toBe(70000)
+    const typed = resolveGoals(m, 'weekly', WEEK).find((g) => g.metric.id === 'steps')!
+    expect(typed.target).toBe(70000)
+    // The automatic value is still known, for the “Use auto target” button.
+    expect(typed.autoTargetValue).toBe(steps.target)
   })
 
   it('waits for a weight', () => {

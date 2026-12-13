@@ -76,6 +76,8 @@ export interface ResolvedGoal {
   days: number
   /** The target was worked out from logged weight, not typed. */
   isAutoTarget?: boolean
+  /** What the automatic target would be, even while a typed one is in force. */
+  autoTargetValue?: number | null
 }
 
 export function periodDates(period: GoalPeriod, key: string) {
@@ -127,6 +129,7 @@ export function resolveGoals(member: Member, period: GoalPeriod, key: string): R
         progress: totalProgress(target, achieved),
         days: dates.length,
         isAutoTarget: typed === null && autoTarget !== null,
+        autoTargetValue: autoTarget,
       }
     }
 
