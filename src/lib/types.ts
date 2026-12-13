@@ -73,6 +73,8 @@ export interface FitnessDay {
   recovery?: string
   /** The end-of-day check-in for the trainer. */
   checkIn?: DailyCheckIn
+  /** The morning plan: today's targets and habits, checked against the day at night. */
+  plan?: DailyPlan
   strength: Exercise[]
   cardio: CardioEntry[]
 }
@@ -351,6 +353,48 @@ export interface DailyCheckIn {
   sentAt?: string
 }
 
+/**
+ * Daily numeric targets. Each is measured from the day's own logs, so nothing is typed
+ * twice: steps and calories burned from Train/WHOOP, water from the check-in, protein and
+ * calories eaten from Fuel, sleep from Train/WHOOP, the session from Train.
+ */
+export const DAILY_TARGETS = [
+  { key: 'steps', label: 'Steps', unit: '', limit: false },
+  { key: 'water', label: 'Water', unit: 'L', limit: false },
+  { key: 'protein', label: 'Protein', unit: 'g', limit: false },
+  { key: 'carbs', label: 'Carbs', unit: 'g', limit: true },
+  { key: 'calories', label: 'Calories eaten', unit: 'kcal', limit: true },
+  { key: 'burn', label: 'Calories burned', unit: 'kcal', limit: false },
+  { key: 'sleep', label: 'Sleep last night', unit: 'h', limit: false },
+] as const
+
+export type DailyTargetKey = (typeof DAILY_TARGETS)[number]['key']
+
+/** A yes/no habit for the day, ticked off by hand. */
+export interface DailyHabit {
+  id: string
+  label: string
+  done?: boolean
+}
+
+/** Today's plan, set in the morning and reviewed at night. */
+export interface DailyPlan {
+  targets: Partial<Record<DailyTargetKey, string>>
+  /** Planned session, e.g. "Push" or "Rest". Checked against Train. */
+  session?: string
+  /** One intention for the day, in the person's own words. */
+  focus?: string
+  habits: DailyHabit[]
+  /** When the morning plan was sent to the trainer. */
+  sentAt?: string
+}
+
+/** The person's standing plan: copied into each new day so mornings take seconds. */
+export interface DailyTemplate {
+  targets: Partial<Record<DailyTargetKey, string>>
+  habits: string[]
+}
+
 /** Who receives the daily check-in. */
 export interface TrainerContact {
   name: string
@@ -382,6 +426,8 @@ export interface Member {
   whoop?: WhoopLink
   /** Who this person's daily check-in goes to. */
   trainer?: TrainerContact
+  /** Standing daily targets and habits; each new day starts from these. */
+  dailyTemplate?: DailyTemplate
   age: string
   weight: string
   bf: string

@@ -1,6 +1,7 @@
 import { addDays, dayIndexOf, fromDateKey, toDateKey, weekKeyOf } from './dates'
 import { resolveGoals } from './goals'
 import { dayMacros, daySteps, hasTraining, num, physiqueTimeline } from './metrics'
+import { nutritionTargets } from './nutrition-targets'
 import { DEFAULT_TARGETS } from './report'
 import type { Member, WeekKey } from './types'
 
@@ -10,8 +11,8 @@ import type { Member, WeekKey } from './types'
  * saying what to do next. Comparisons are always against yourself, never other people.
  */
 
-/** Protein to aim for per kg of body weight when no target is set; common in a cut. */
-export const PROTEIN_PER_KG = 2
+/** Protein per kg when no automatic target can be worked out yet (matches the cut setting). */
+export const PROTEIN_PER_KG = 2.3
 /** The body-fat goal of this hub's owner, used when no goal is set on the Goals page. */
 export const DEFAULT_BF_GOAL = 12
 
@@ -92,7 +93,9 @@ function latestWeight(member: Member) {
 export function fuelHero(member: Member, today = new Date()): HeroMetric & { protein: number; proteinTarget: number | null } {
   const macros = dayMacros(member.weeks[weekKeyOf(today)]?.nutrition[dayIndexOf(today)])
   const weight = latestWeight(member)
-  const proteinTarget = weight ? Math.round(weight * PROTEIN_PER_KG) : null
+  // Same automatic targets as Goals and Fuel: they follow the latest logged weight.
+  const auto = nutritionTargets(member, weekKeyOf(today), today)
+  const proteinTarget = auto?.protein ?? (weight ? Math.round(weight * PROTEIN_PER_KG) : null)
   const intakeGoal = resolveGoals(member, 'weekly', weekKeyOf(today)).find((g) => g.metric.id === 'intake')?.target
   const kcalTarget = intakeGoal ? intakeGoal / 7 : null
   const proteinLeft = proteinTarget ? Math.max(0, Math.round(proteinTarget - macros.pro)) : null

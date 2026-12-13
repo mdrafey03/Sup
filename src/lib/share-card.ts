@@ -1,0 +1,34 @@
+import { toBlob } from 'html-to-image'
+
+/** Draws a card element into a sharp PNG (2× for phone screens). */
+export async function cardImage(node: HTMLElement, name: string) {
+  const blob = await toBlob(node, { pixelRatio: 2, cacheBust: true, backgroundColor: '#120c0b' })
+  if (!blob) throw new Error('The card could not be turned into an image.')
+  return new File([blob], `${name}.png`, { type: 'image/png' })
+}
+
+/**
+ * Shares the card as an image. On phones this opens the share sheet (pick WhatsApp and
+ * the trainer's chat), with the text attached. Where images can't be shared (most
+ * desktops) the picture downloads instead, ready to drop into the chat.
+ */
+export async function shareCardImage(node: HTMLElement, name: string, text: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  const file = await cardImage(node, name)
+  const nav: Navigator = navigator
+  if (typeof nav.canShare === 'function' && nav.canShare({ files: [file] })) {
+    try {
+      await nav.share({ files: [file], text, title: name })
+      return 'shared'
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled'
+      throw error
+    }
+  }
+  const url = URL.createObjectURL(file)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = file.name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  return 'downloaded'
+}

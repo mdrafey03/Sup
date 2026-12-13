@@ -19,6 +19,7 @@
     "@tailwindcss/vite": "^4.3.4",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
+    "html-to-image": "^1.11.13",
     "idb": "^8.0.4",
     "immer": "^11.2.9",
     "lucide-react": "^1.69.0",

@@ -116,7 +116,8 @@ describe('summaries', () => {
     const member = memberWithWeek()
     member.weeks[WEEK].fitness[1] = { ...blankFitnessDay(), steps: '20000', burn: '0' }
     member.goals.weekly[WEEK] = { steps: { target: '10000' }, burn: { target: '1000' } }
-    expect(overallScore(resolveGoals(member, 'weekly', WEEK))).toEqual({ score: 50, active: 2, total: 5 })
+    // Calories intake also has a target now, worked out from the 80 kg weight; nothing eaten = 0.
+    expect(overallScore(resolveGoals(member, 'weekly', WEEK))).toEqual({ score: 33, active: 3, total: 5 })
   })
 
   it('finds the latest earlier targets to copy forward', () => {

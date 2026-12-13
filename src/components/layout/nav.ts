@@ -32,7 +32,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/nutrition', label: 'Fuel', icon: Utensils, group: 'daily' },
   { to: '/progress', label: 'Progress', icon: TrendingUp, group: 'daily' },
   // On phones this sits first under More; Today also has a card that opens it.
-  { to: '/check-in', label: 'Check-in', icon: ClipboardCheck, group: 'daily' },
+  { to: '/check-in', label: 'Daily', icon: ClipboardCheck, group: 'daily' },
   { to: '/physique', label: 'Body log', icon: PersonStanding, group: 'measure' },
   { to: '/fitness-test', label: 'Fitness test', icon: HeartPulse, group: 'measure' },
   { to: '/goals', label: 'Goals', icon: Target, group: 'measure' },

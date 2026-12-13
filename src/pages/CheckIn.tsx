@@ -1,11 +1,16 @@
-import { BedDouble, Check, Copy, Droplets, Dumbbell, Flame, Footprints, HeartPulse, MessageCircle, Send, Share2 } from 'lucide-react'
-import { toast } from 'sonner'
+import { BedDouble, Droplets, Dumbbell, Flame, Footprints, HeartPulse } from 'lucide-react'
+import { useState } from 'react'
+import { ReportCard } from '@/components/daily/DailyCard'
+import { MorningPlan, editPlan, planFor } from '@/components/daily/MorningPlan'
+import { SendBar } from '@/components/daily/SendBar'
 import { DayTabs, useDaySelection } from '@/components/shared/DayTabs'
 import { Field, TextAreaField } from '@/components/shared/fields'
 import { PageHeader, Panel, SectionHeading } from '@/components/shared/page'
 import { ProgressRing } from '@/components/shared/ProgressRing'
+import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
-import { bodyScore, daySnapshot, ratingBand, reportText, whatsappLink, type Band } from '@/lib/checkin'
+import { bodyScore, daySnapshot, ratingBand, reportText, type Band } from '@/lib/checkin'
+import { goalsLines, reviewDay, type DayReview, type GoalStatus } from '@/lib/daily'
 import { formatNumber, num } from '@/lib/metrics'
 import type { CheckInRating, DailyCheckIn } from '@/lib/types'
 import { CHECKIN_RATINGS } from '@/lib/types'
@@ -91,7 +96,10 @@ export function CheckInPage() {
   const checkIn: DailyCheckIn = data.fitness[day]?.checkIn ?? { ratings: {} }
   const water = num(checkIn.water)
   const body = bodyScore(snap, checkIn.ratings, water)
-  const trainer = member.trainer
+  const [mode, setMode] = useState<'morning' | 'evening'>(() => (new Date().getHours() < 15 ? 'morning' : 'evening'))
+  const { plan } = planFor(member, week, day)
+  // At night every target counts: anything not reached is a miss, not "to do".
+  const review = reviewDay(member, week, day, plan, true)
 
   const edit = (recipe: (c: DailyCheckIn) => void) =>
     mutate((m) => {
@@ -108,46 +116,58 @@ export function CheckInPage() {
     edit((c) => {
       c.water = String(Math.round(((num(c.water) ?? 0) + litres) * 100) / 100)
     })
-  const setTrainer = (key: 'name' | 'whatsapp', value: string) =>
-    mutate((m) => {
-      m.trainer ??= { name: '', whatsapp: '' }
-      m.trainer[key] = value
-    })
   const markSent = () => edit((c) => void (c.sentAt = new Date().toISOString()))
+  const toggleHabit = (index: number) => editPlan(member, week, day, (p) => void (p.habits[index].done = !p.habits[index].done))
 
-  const text = reportText(member, snap, checkIn.ratings, water, checkIn.notes ?? '')
-
-  function sendWhatsApp() {
-    window.open(whatsappLink(text, trainer?.whatsapp), '_blank', 'noopener')
-    markSent()
-  }
-  async function share() {
-    const nav: Navigator = navigator
-    if (typeof nav.share === 'function') {
-      await nav.share({ title: 'Daily fitness check-in', text }).then(markSent).catch(() => {})
-    } else {
-      await copy()
-    }
-  }
-  async function copy() {
-    await navigator.clipboard.writeText(text)
-    markSent()
-    toast.success('Check-in copied. Paste it to your trainer.')
-  }
+  const text = reportText(member, snap, checkIn.ratings, water, checkIn.notes ?? '', goalsLines(review))
 
   const scoreColor =
     body.score === null ? 'var(--muted-foreground)' : body.score >= 75 ? 'var(--success)' : body.score >= 55 ? 'var(--cardio)' : body.score >= 40 ? 'var(--warning)' : 'var(--destructive)'
-  const sentToday = checkIn.sentAt ? new Date(checkIn.sentAt) : null
+
+  const header = (
+    <>
+      <PageHeader
+        eyebrow="Daily"
+        title={mode === 'morning' ? 'Morning plan' : 'Evening report'}
+        description={
+          mode === 'morning'
+            ? 'Set today’s goals and send them to your trainer. Tonight they’re checked against what you actually did.'
+            : 'One report for your trainer: today’s goals against the day, plus how your body feels. Most of it fills in by itself.'
+        }
+        actions={
+          <Segmented
+            label="Part of the day"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: 'morning', label: 'Morning plan' },
+              { value: 'evening', label: 'Evening report' },
+            ]}
+          />
+        }
+      />
+      <DayTabs
+        week={week}
+        value={day}
+        onChange={setDay}
+        label="Day of the week"
+        isLogged={(d) => Boolean(mode === 'morning' ? data.fitness[d]?.plan?.sentAt : data.fitness[d]?.checkIn?.sentAt)}
+      />
+    </>
+  )
+
+  if (mode === 'morning') {
+    return (
+      <>
+        {header}
+        <MorningPlan member={member} week={week} day={day} dateLabel={snap.label} />
+      </>
+    )
+  }
 
   return (
     <>
-      <PageHeader
-        eyebrow="Daily check-in"
-        title="Post-training report"
-        description="After training, or before bed: rate how you feel, add water, and send it to your trainer. Training, steps, calories and sleep fill in by themselves."
-      />
-
-      <DayTabs week={week} value={day} onChange={setDay} label="Day of the week" isLogged={(d) => Boolean(data.fitness[d]?.checkIn?.sentAt)} />
+      {header}
 
       <Panel className="mb-6 flex flex-col items-center gap-5 rounded-3xl p-5 sm:flex-row md:p-6">
         <ProgressRing value={body.score ?? 0} size={132} stroke={11} color={scoreColor} label="Body score">
@@ -177,6 +197,16 @@ export function CheckInPage() {
           )}
         </div>
       </Panel>
+
+      {review.total > 0 && (
+        <section className="mb-6">
+          <SectionHeading
+            title={`Today's goals · ${review.done}/${review.total} hit`}
+            description={plan.sentAt ? 'Set this morning. Targets are measured from your logs; tick the habits you did.' : 'From your standing plan. Targets are measured from your logs; tick the habits you did.'}
+          />
+          <GoalsReview review={review} onToggle={toggleHabit} />
+        </section>
+      )}
 
       <section className="mb-6">
         <SectionHeading title="Filled in for you" description="From your Train log and WHOOP. Edit them on Train if something's off." />
@@ -248,47 +278,67 @@ export function CheckInPage() {
       </section>
 
       <section className="mb-4">
-        <SectionHeading title="Send to trainer" description="Opens WhatsApp with the whole report written out. Your trainer's number is saved for next time." />
-        <Panel className="flex flex-col gap-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Trainer's name" value={trainer?.name ?? ''} onChange={(v) => setTrainer('name', v)} />
-            <Field
-              label="Trainer's WhatsApp"
-              placeholder="91 98765 43210"
-              hint="With country code. Leave empty to choose the chat in WhatsApp."
-              value={trainer?.whatsapp ?? ''}
-              onChange={(v) => setTrainer('whatsapp', v)}
+        <SectionHeading
+          title="Send tonight's report"
+          description="One report: your goals against the day, plus how your body feels. This is the card your trainer receives."
+        />
+        <SendBar
+          what="tonight's report"
+          fileName={`Fit Track report ${snap.label}`}
+          text={text}
+          sentAt={checkIn.sentAt}
+          onSent={markSent}
+          card={(ref) => (
+            <ReportCard
+              ref={ref}
+              member={member}
+              date={snap.label}
+              review={review}
+              snap={snap}
+              body={body}
+              ratings={checkIn.ratings}
+              water={water}
+              notes={checkIn.notes ?? ''}
             />
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="lg" onClick={sendWhatsApp}>
-              <MessageCircle aria-hidden />
-              Send on WhatsApp{trainer?.name ? ` to ${trainer.name.split(' ')[0]}` : ''}
-            </Button>
-            <Button size="lg" variant="outline" onClick={share}>
-              <Share2 aria-hidden />
-              Share
-            </Button>
-            <Button size="lg" variant="ghost" onClick={copy}>
-              <Copy aria-hidden />
-              Copy
-            </Button>
-            {sentToday && (
-              <span className="flex items-center gap-1 text-sm font-semibold text-success">
-                <Check className="size-4" aria-hidden />
-                Sent {sentToday.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
-              </span>
-            )}
-          </div>
-          <details className="rounded-xl bg-muted/60 p-3 text-sm">
-            <summary className="flex cursor-pointer items-center gap-2 font-semibold">
-              <Send className="size-4" aria-hidden />
-              Preview the message
-            </summary>
-            <pre className="mt-3 font-sans text-xs whitespace-pre-wrap text-muted-foreground">{text}</pre>
-          </details>
-        </Panel>
+          )}
+        />
       </section>
     </>
+  )
+}
+
+/** Tonight's goals: every target measured from the day, habits ticked here. */
+function GoalsReview({ review, onToggle }: { review: DayReview; onToggle: (index: number) => void }) {
+  const chip: Record<GoalStatus, string> = {
+    hit: 'bg-success text-white',
+    close: 'bg-warning text-white',
+    missed: 'bg-destructive text-white',
+    open: 'bg-muted text-muted-foreground',
+  }
+  const label: Record<GoalStatus, string> = { hit: 'Hit', close: 'Close', missed: 'Missed', open: 'To do' }
+  return (
+    <Panel className="flex flex-col gap-4">
+      <div className="divide-y divide-border">
+        {review.rows.map((row) => (
+          <div key={row.key} className="flex items-center gap-3 py-2 text-sm">
+            <span className="min-w-0 flex-1 font-semibold">{row.label}</span>
+            <span className="font-bold tabular-nums">{row.actual}</span>
+            <span className="w-28 text-right text-xs text-muted-foreground tabular-nums">goal {row.target}</span>
+            <span className={cn('w-16 rounded-full px-2 py-0.5 text-center text-[11px] font-bold', chip[row.status])}>{label[row.status]}</span>
+          </div>
+        ))}
+      </div>
+      {review.habits.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <div className="text-xs font-semibold text-muted-foreground">Habits: tick what you did</div>
+          {review.habits.map((h, i) => (
+            <label key={h.id} className="flex min-h-10 cursor-pointer items-center gap-3 rounded-xl px-2 hover:bg-muted/60">
+              <input type="checkbox" checked={Boolean(h.done)} onChange={() => onToggle(i)} className="size-5 accent-[var(--fuel)]" />
+              <span className={cn('text-sm', h.done && 'font-semibold')}>{h.label}</span>
+            </label>
+          ))}
+        </div>
+      )}
+    </Panel>
   )
 }

@@ -147,7 +147,15 @@ export function bodyScore(snap: DaySnapshot, ratings: Partial<Record<CheckInRati
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** The message sent to the trainer: short lines, readable in WhatsApp. */
-export function reportText(member: Member, snap: DaySnapshot, ratings: Partial<Record<CheckInRating, number>>, water: number | null, notes: string) {
+export function reportText(
+  member: Member,
+  snap: DaySnapshot,
+  ratings: Partial<Record<CheckInRating, number>>,
+  water: number | null,
+  notes: string,
+  /** The day's goals result, placed right after the body score. */
+  goals: string[] = [],
+) {
   const body = bodyScore(snap, ratings, water)
   const lines: string[] = []
   lines.push(`*Daily fitness check-in · ${member.name || 'Client'}*`)
@@ -155,6 +163,7 @@ export function reportText(member: Member, snap: DaySnapshot, ratings: Partial<R
   lines.push('')
   if (body.score !== null) lines.push(`Body score: *${body.score}/100*, ${body.label.toLowerCase()}`)
   lines.push('')
+  if (goals.length) lines.push(...goals, '')
   lines.push('*Training*')
   if (snap.trained) {
     lines.push(

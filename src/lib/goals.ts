@@ -1,5 +1,6 @@
 import { datesInMonth, datesInWeek, fromDateKey, monthKeyOf, weekKeyOf } from './dates'
 import { num, round1, totalsForDates, valueAsOf, valueBefore } from './metrics'
+import { nutritionTargets } from './nutrition-targets'
 import type { GoalEntry, GoalMetricId, GoalPeriod, GoalSet, Member } from './types'
 
 export interface GoalMetric {
@@ -73,6 +74,8 @@ export interface ResolvedGoal {
   progress: Progress
   /** Days in the period, used for the “≈ per day” hint on totals. */
   days: number
+  /** The target was worked out from logged weight, not typed. */
+  isAutoTarget?: boolean
 }
 
 export function periodDates(period: GoalPeriod, key: string) {
@@ -94,10 +97,15 @@ export function resolveGoals(member: Member, period: GoalPeriod, key: string): R
   const dates = periodDates(period, key)
   const totals = totalsForDates(member, dates)
   const { first, last } = periodWeekBounds(period, key)
+  // Calories in and out follow the latest weight unless a target was typed.
+  const auto = nutritionTargets(member, last)
+  const autoDaily: Partial<Record<GoalMetric['id'], number>> = auto ? { intake: auto.calories, burn: auto.burn } : {}
 
   return GOAL_METRICS.map((metric) => {
     const entry = set[metric.id] ?? {}
-    const target = num(entry.target)
+    const typed = num(entry.target)
+    const autoTarget = autoDaily[metric.id] !== undefined ? Math.round(autoDaily[metric.id]! * dates.length) : null
+    const target = typed ?? autoTarget
     const manual = num(entry.achieved)
 
     if (metric.kind === 'total') {
@@ -114,6 +122,7 @@ export function resolveGoals(member: Member, period: GoalPeriod, key: string): R
         autoStart: null,
         progress: totalProgress(target, achieved),
         days: dates.length,
+        isAutoTarget: typed === null && autoTarget !== null,
       }
     }
 

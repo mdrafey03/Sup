@@ -28,6 +28,7 @@ import type {
   WeekKey,
 } from '@/lib/types'
 import { DAY_INDEXES, MEALS, SUPPLEMENT_SLOTS } from '@/lib/types'
+import { nutritionTargets, targetsExplainer, type NutritionTargets } from '@/lib/nutrition-targets'
 import { mutate, mutateWithUndo, nutritionDraft, useMember, useSelectedWeek, useWeekData } from '@/store/hub'
 
 const MACRO_FIELDS = [
@@ -327,26 +328,52 @@ function SupplementGrid({
   )
 }
 
-function MacroTiles({ day, week }: { day: Macros; week: Macros }) {
+function MacroTiles({ day, week, targets }: { day: Macros; week: Macros; targets: NutritionTargets | null }) {
+  const targetOf: Record<keyof Macros, number | undefined> = {
+    cal: targets?.calories,
+    pro: targets?.protein,
+    carb: targets?.carbs,
+    fat: targets?.fat,
+    fiber: targets?.fiber,
+  }
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-      {MACRO_FIELDS.map(({ key, label }, i) => {
-        const unit = key === 'cal' ? ' kcal' : ' g'
-        return (
-          <StatTile
-            key={key}
-            className={i === 0 ? 'col-span-2 sm:col-span-1' : undefined}
-            label={label}
-            value={`${formatNumber(round1(day[key]))}${unit}`}
-            note={`Week ${formatNumber(round1(week[key]))}${unit}`}
-          />
-        )
-      })}
+    <div className="flex flex-col gap-2">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {MACRO_FIELDS.map(({ key, label }, i) => {
+          const unit = key === 'cal' ? ' kcal' : ' g'
+          const target = targetOf[key]
+          const pct = target ? Math.min(100, (day[key] / target) * 100) : null
+          return (
+            <StatTile
+              key={key}
+              className={i === 0 ? 'col-span-2 sm:col-span-1' : undefined}
+              label={label}
+              value={
+                <>
+                  {formatNumber(round1(day[key]))}
+                  <span className="text-base font-bold text-muted-foreground">
+                    {target ? ` / ${formatNumber(target, 0)}` : ''}
+                    {unit}
+                  </span>
+                  {pct !== null && (
+                    <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-muted">
+                      <span className="block h-full rounded-full bg-fuel" style={{ width: `${pct}%` }} />
+                    </span>
+                  )}
+                </>
+              }
+              note={`${target ? 'Target auto from weight · ' : ''}Week ${formatNumber(round1(week[key]))}${unit}`}
+            />
+          )
+        })}
+      </div>
+      {targets && <p className="text-xs text-muted-foreground">{targetsExplainer(targets)}</p>}
     </div>
   )
 }
 
 export function NutritionPage() {
+  const member = useMember()
   const week = useSelectedWeek()
   const data = useWeekData()
   const [day, setDay] = useDaySelection(week)
@@ -374,7 +401,7 @@ export function NutritionPage() {
       />
 
       <SectionHeading title={`${DAY_LONG[day - 1]} totals`} description={formatDayMonth(dateOfDay(week, day))} />
-      <MacroTiles day={dayMacros(nutrition)} week={weekMacros(data)} />
+      <MacroTiles day={dayMacros(nutrition)} week={weekMacros(data)} targets={nutritionTargets(member, week)} />
 
       <div className="mt-6 flex flex-col gap-3">
         {MEALS.map((meal) => (

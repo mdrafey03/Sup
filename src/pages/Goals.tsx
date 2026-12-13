@@ -85,9 +85,11 @@ function GoalCard({ goal, period, periodKey }: { goal: ResolvedGoal; period: Goa
           />
         )}
         <Field
-          label="Target"
+          label={goal.isAutoTarget ? 'Target · auto from weight' : 'Target'}
           numeric
           unit={metric.unit}
+          // An automatic target shows as the placeholder; typing a number replaces it.
+          placeholder={goal.isAutoTarget && goal.target !== null ? String(goal.target) : undefined}
           value={entry.target ?? ''}
           onChange={(v) => update('target', v)}
         />
