@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, CopyPlus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CopyPlus, Footprints, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Field } from '@/components/shared/fields'
 import { GOAL_ICONS, GoalMeter, goalStatus, goalValueLine, toneClass } from '@/components/shared/goals'
@@ -16,6 +16,7 @@ import {
 } from '@/lib/dates'
 import { overallScore, previousTargets, resolveGoals, type ResolvedGoal } from '@/lib/goals'
 import { formatNumber, withUnit } from '@/lib/metrics'
+import { BASE_STEPS, stepsForWeightGoal } from '@/lib/nutrition-targets'
 import type { GoalEntry, GoalMetricId, GoalPeriod } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { mutate, mutateWithUndo, useHub, useMember, useSelectedWeek } from '@/store/hub'
@@ -85,7 +86,7 @@ function GoalCard({ goal, period, periodKey }: { goal: ResolvedGoal; period: Goa
           />
         )}
         <Field
-          label={goal.isAutoTarget ? 'Target · auto from weight' : 'Target'}
+          label={goal.isAutoTarget ? (metric.id === 'steps' ? 'Target · auto from weight goal' : 'Target · auto from weight') : 'Target'}
           numeric
           unit={metric.unit}
           // An automatic target shows as the placeholder; typing a number replaces it.
@@ -103,6 +104,39 @@ function GoalCard({ goal, period, periodKey }: { goal: ResolvedGoal; period: Goa
         />
       </div>
       <p className="-mt-2 text-xs text-muted-foreground">{achievedHint}</p>
+    </Panel>
+  )
+}
+
+/** How the weight goal turns into a steps target, and a warning when it's too fast. */
+function WeightToSteps({ goals, period }: { goals: ResolvedGoal[]; period: GoalPeriod }) {
+  const member = useMember()
+  const week = useSelectedWeek()
+  const weight = goals.find((g) => g.metric.id === 'weight')
+  const steps = goals.find((g) => g.metric.id === 'steps')
+  if (!weight?.target || !steps?.isAutoTarget) return null
+  const plan = stepsForWeightGoal(member, week, weight.target, steps.days)
+  if (!plan) return null
+  const n = (v: number) => v.toLocaleString('en-IN')
+  return (
+    <Panel className={cn('mb-5 flex flex-col gap-2 text-sm', plan.aggressive && 'border-warning/60')}>
+      <div className="flex items-center gap-2 font-display text-base font-extrabold">
+        <Footprints className="size-4 text-train" aria-hidden />
+        Steps set by your weight goal: {n(plan.stepsPerDay)} a day
+      </div>
+      <p className="text-muted-foreground">
+        Losing {plan.kgToLose} kg this {period === 'weekly' ? 'week' : 'month'} needs about {n(plan.deficitPerDay)} kcal a day under maintenance. Eating to
+        your calorie target covers {n(plan.fromFood)} kcal; {n(plan.stepsPerDay - BASE_STEPS)} steps on top of an {n(BASE_STEPS)}-step day cover{' '}
+        {n(plan.fromSteps)} kcal.
+        {plan.shortfallPerDay > 0 && ` That's capped at 20,000 steps, still ${n(plan.shortfallPerDay)} kcal a day short.`}
+      </p>
+      {plan.aggressive && (
+        <p className="flex items-start gap-1.5 font-semibold text-warning">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          That's faster than about 1% of your body weight a week, which starts to cost muscle. A gentler target keeps the cut clean.
+        </p>
+      )}
+      <p className="text-xs text-muted-foreground">Type your own steps target on the Steps card to override this.</p>
     </Panel>
   )
 }
@@ -189,6 +223,8 @@ export function GoalsPage() {
           </Button>
         )}
       </Panel>
+
+      <WeightToSteps goals={goals} period={period} />
 
       {!hasTargets && !previous && (
         <div className="mb-4">

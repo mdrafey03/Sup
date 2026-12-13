@@ -1,6 +1,6 @@
 import { datesInMonth, datesInWeek, fromDateKey, monthKeyOf, weekKeyOf } from './dates'
 import { num, round1, totalsForDates, valueAsOf, valueBefore } from './metrics'
-import { nutritionTargets } from './nutrition-targets'
+import { nutritionTargets, stepsForWeightGoal } from './nutrition-targets'
 import type { GoalEntry, GoalMetricId, GoalPeriod, GoalSet, Member } from './types'
 
 export interface GoalMetric {
@@ -100,6 +100,10 @@ export function resolveGoals(member: Member, period: GoalPeriod, key: string): R
   // Calories in and out follow the latest weight unless a target was typed.
   const auto = nutritionTargets(member, last)
   const autoDaily: Partial<Record<GoalMetric['id'], number>> = auto ? { intake: auto.calories, burn: auto.burn } : {}
+  // Steps follow the weight goal: what the food deficit doesn't cover, walking does.
+  const weightGoal = num(set.weight?.target)
+  const stepsPlan = weightGoal !== null ? stepsForWeightGoal(member, first, weightGoal, dates.length) : null
+  if (stepsPlan) autoDaily.steps = stepsPlan.stepsPerDay
 
   return GOAL_METRICS.map((metric) => {
     const entry = set[metric.id] ?? {}

@@ -82,6 +82,59 @@ export function nutritionTargets(member: Member, week: WeekKey, asOf = new Date(
   }
 }
 
+/** Energy in a kilogram of body fat, the standard working figure. */
+export const KCAL_PER_KG = 7700
+/** Steps a day assumed already in everyday life (and in measured maintenance). */
+export const BASE_STEPS = 8000
+const MAX_STEPS = 20000
+/** Walking burns about 0.45 kcal per kg of body weight per 1,000 steps. */
+const KCAL_PER_STEP_PER_KG = 0.00045
+
+export interface StepsPlan {
+  /** Steps a day to reach the weight goal, after the food deficit does its part. */
+  stepsPerDay: number
+  kgToLose: number
+  days: number
+  /** Deficit needed per day, kcal. */
+  deficitPerDay: number
+  /** Of that, what eating 20 % under maintenance covers. */
+  fromFood: number
+  /** And what the extra steps cover. */
+  fromSteps: number
+  /** Faster than about 1 % of body weight a week, which risks muscle. */
+  aggressive: boolean
+  /** The goal needs more than the 20,000-step cap: the cap is used and the gap shown. */
+  shortfallPerDay: number
+}
+
+/**
+ * Steps from a weight goal: the deficit the goal needs, minus what the eating target
+ * already creates, covered by walking on top of an 8,000-step day.
+ */
+export function stepsForWeightGoal(member: Member, week: WeekKey, targetKg: number, days = 7): StepsPlan | null {
+  const t = nutritionTargets(member, week)
+  if (!t || targetKg >= t.weight) return null
+  const kgToLose = Math.round((t.weight - targetKg) * 10) / 10
+  const deficitPerDay = Math.round((kgToLose * KCAL_PER_KG) / days)
+  const fromFood = Math.max(0, t.maintenance - t.calories)
+  const needed = Math.max(0, deficitPerDay - fromFood)
+  const perStep = KCAL_PER_STEP_PER_KG * t.weight
+  const raw = BASE_STEPS + needed / perStep
+  const stepsPerDay = Math.min(MAX_STEPS, Math.round(raw / 500) * 500)
+  const fromSteps = Math.round((stepsPerDay - BASE_STEPS) * perStep)
+  return {
+    stepsPerDay,
+    kgToLose,
+    days,
+    deficitPerDay,
+    fromFood,
+    fromSteps,
+    aggressive: kgToLose / (days / 7) > t.weight * 0.01,
+    // Only when the cap bites; rounding to 500 steps can leave a few kcal either way.
+    shortfallPerDay: raw > MAX_STEPS ? Math.round(needed - fromSteps) : 0,
+  }
+}
+
 /** One line explaining the numbers, for tooltips and the Goals page. */
 export function targetsExplainer(t: NutritionTargets) {
   return `From ${t.weight} kg${t.bodyFat !== null ? ` at ${t.bodyFat}% body fat` : ''}: maintenance ${t.maintenance.toLocaleString('en-IN')} kcal (${

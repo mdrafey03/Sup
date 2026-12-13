@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { blankFitnessDay, blankMember, blankWeek } from '@/lib/factory'
 import { addDays, dayIndexOf, weekKeyOf } from '@/lib/dates'
-import { nutritionTargets } from '@/lib/nutrition-targets'
+import { nutritionTargets, stepsForWeightGoal } from '@/lib/nutrition-targets'
 
 const WEEK = '2026-12-14'
 
@@ -44,6 +44,30 @@ describe('automatic nutrition targets', () => {
     expect(t.source).toBe('whoop')
     expect(t.maintenance).toBe(3100)
     expect(t.calories).toBe(2500)
+  })
+
+  it('works out steps from a weekly weight goal', () => {
+    const m = rafey('81.9', '20')
+    const plan = stepsForWeightGoal(m, WEEK, 81)!
+    expect(plan.kgToLose).toBe(0.9)
+    expect(plan.deficitPerDay).toBe(990)
+    expect(plan.stepsPerDay).toBeGreaterThan(12000)
+    expect(plan.aggressive).toBe(true) // 0.9 kg is over 1% of 81.9 kg in a week
+    const gentle = stepsForWeightGoal(m, WEEK, 81.4)!
+    expect(gentle.stepsPerDay).toBeLessThan(plan.stepsPerDay)
+    expect(gentle.aggressive).toBe(false)
+  })
+
+  it('feeds the weekly steps goal and the daily plan when no steps target is typed', async () => {
+    const { resolveGoals } = await import('@/lib/goals')
+    const { autoTargets } = await import('@/lib/daily')
+    const m = rafey('81.9', '20')
+    m.goals.weekly[WEEK] = { weight: { target: '81' } }
+    const steps = resolveGoals(m, 'weekly', WEEK).find((g) => g.metric.id === 'steps')!
+    expect(steps.isAutoTarget).toBe(true)
+    expect(autoTargets(m, WEEK, 1).steps).toBe(Math.round(steps.target! / 7 / 500) * 500)
+    m.goals.weekly[WEEK].steps = { target: '70000' }
+    expect(resolveGoals(m, 'weekly', WEEK).find((g) => g.metric.id === 'steps')!.target).toBe(70000)
   })
 
   it('waits for a weight', () => {
