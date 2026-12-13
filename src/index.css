@@ -580,3 +580,77 @@
     height: auto !important;
   }
 }
+
+/* ---------- Cartoon buddy (BuddyFigure): poses move the arm, leg and head groups ---------- */
+@layer components {
+  .buddy :is(.buddy-armA, .buddy-armB, .buddy-legA, .buddy-legB, .buddy-head, .buddy-body) {
+    transform-box: view-box;
+    transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .buddy .buddy-armA { transform-origin: 39px 104px; transform: rotate(8deg); }
+  .buddy .buddy-armB { transform-origin: 101px 104px; transform: rotate(-8deg); }
+  .buddy .buddy-legA { transform-origin: 58px 142px; }
+  .buddy .buddy-legB { transform-origin: 82px 142px; }
+  .buddy .buddy-head { transform-origin: 70px 92px; }
+  .buddy .buddy-body { transform-origin: 70px 205px; animation: buddy-breathe 3.2s ease-in-out infinite; }
+
+  /* walking: arms and legs swing opposite, body bobs twice per stride */
+  .buddy[data-pose='walk'] .buddy-armA { animation: buddy-swing-a 0.5s ease-in-out infinite alternate; }
+  .buddy[data-pose='walk'] .buddy-armB { animation: buddy-swing-b 0.5s ease-in-out infinite alternate; }
+  .buddy[data-pose='walk'] .buddy-legA { animation: buddy-step-a 0.5s ease-in-out infinite alternate; }
+  .buddy[data-pose='walk'] .buddy-legB { animation: buddy-step-b 0.5s ease-in-out infinite alternate; }
+  .buddy[data-pose='walk'] .buddy-body { animation: buddy-bob 0.25s ease-in-out infinite alternate; }
+
+  .buddy[data-pose='wave'] .buddy-armB { animation: buddy-wave 0.45s ease-in-out infinite alternate; }
+  .buddy[data-pose='wave'] .buddy-head { transform: rotate(-4deg); }
+
+  .buddy[data-pose='cheer'] .buddy-armA { transform: rotate(155deg); }
+  .buddy[data-pose='cheer'] .buddy-armB { transform: rotate(-155deg); }
+  .buddy[data-pose='cheer'] .buddy-body { animation: buddy-jump 0.55s cubic-bezier(0.3, 0, 0.3, 1) infinite alternate; }
+
+  .buddy[data-pose='point'] .buddy-armA { transform: rotate(135deg); }
+  .buddy[data-pose='point'] .buddy-head { transform: rotate(-6deg); }
+
+  .buddy[data-pose='proud'] .buddy-armB { transform: rotate(-115deg); }
+  .buddy[data-pose='proud'] .buddy-head { transform: rotate(4deg); }
+
+  .buddy[data-pose='watch'] .buddy-armA { transform: rotate(-62deg); }
+  .buddy[data-pose='watch'] .buddy-armB { transform: rotate(78deg); }
+  .buddy[data-pose='watch'] .buddy-head { transform: rotate(5deg) translateY(1px); }
+
+  .buddy[data-pose='sleepy'] .buddy-armB { transform: rotate(150deg); }
+  .buddy[data-pose='sleepy'] .buddy-head { animation: buddy-nod 2.4s ease-in-out infinite; }
+
+  @keyframes buddy-swing-a { from { transform: rotate(-24deg); } to { transform: rotate(24deg); } }
+  @keyframes buddy-swing-b { from { transform: rotate(24deg); } to { transform: rotate(-24deg); } }
+  @keyframes buddy-step-a { from { transform: rotate(14deg); } to { transform: rotate(-14deg); } }
+  @keyframes buddy-step-b { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+  @keyframes buddy-bob { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+  @keyframes buddy-breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.012); } }
+  @keyframes buddy-wave { from { transform: rotate(-135deg); } to { transform: rotate(-168deg); } }
+  @keyframes buddy-jump { from { transform: translateY(0); } to { transform: translateY(-9px); } }
+  @keyframes buddy-nod { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(7deg) translateY(2px); } }
+
+  /* dance: hips sway, arms take turns overhead, knees kick, head bops */
+  .buddy[data-pose='dance'] .buddy-body { animation: buddy-dance-body 0.9s ease-in-out infinite; }
+  .buddy[data-pose='dance'] .buddy-armA { animation: buddy-dance-a 0.9s ease-in-out infinite; }
+  .buddy[data-pose='dance'] .buddy-armB { animation: buddy-dance-b 0.9s ease-in-out infinite; }
+  .buddy[data-pose='dance'] .buddy-legA { animation: buddy-kick-a 0.9s ease-in-out infinite; }
+  .buddy[data-pose='dance'] .buddy-legB { animation: buddy-kick-b 0.9s ease-in-out infinite; }
+  .buddy[data-pose='dance'] .buddy-head { animation: buddy-bop 0.45s ease-in-out infinite alternate; }
+  @keyframes buddy-dance-body {
+    0%, 100% { transform: rotate(-6deg) translateY(0); }
+    25% { transform: rotate(0) translateY(-7px); }
+    50% { transform: rotate(6deg) translateY(0); }
+    75% { transform: rotate(0) translateY(-7px); }
+  }
+  @keyframes buddy-dance-a { 0%, 100% { transform: rotate(155deg); } 50% { transform: rotate(35deg); } }
+  @keyframes buddy-dance-b { 0%, 100% { transform: rotate(-35deg); } 50% { transform: rotate(-155deg); } }
+  @keyframes buddy-kick-a { 0%, 50%, 100% { transform: rotate(0); } 25% { transform: rotate(20deg); } }
+  @keyframes buddy-kick-b { 0%, 50%, 100% { transform: rotate(0); } 75% { transform: rotate(-20deg); } }
+  @keyframes buddy-bop { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .buddy * { animation: none !important; }
+  }
+}

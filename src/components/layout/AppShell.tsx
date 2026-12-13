@@ -5,6 +5,7 @@ import { UserButton } from '@clerk/react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { toast } from 'sonner'
 import { Ambient } from '@/components/brand/Ambient'
+import { BuddyHost } from '@/components/buddy/Buddy'
 import { LogoMark, Wordmark } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/brand/ThemeToggle'
 import { EASE_OUT } from '@/components/motion/motion'
@@ -319,6 +320,7 @@ export function AppShell() {
         </main>
       </div>
       <MobileDock />
+      <BuddyHost />
     </div>
   )
 }

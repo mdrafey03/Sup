@@ -1,7 +1,9 @@
 import { Check, Download, Plus, ShieldCheck, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { BuddyFigure } from '@/components/buddy/BuddyFigure'
 import { confirmAction } from '@/components/shared/confirm'
+import { useBuddy } from '@/lib/buddy'
 import { Field } from '@/components/shared/fields'
 import { PageHeader, Panel, SectionHeading } from '@/components/shared/page'
 import { SyncPanel } from '@/components/sync/SyncPanel'
@@ -72,7 +74,40 @@ function Appearance() {
           ]}
         />
       </Panel>
+      <BuddySetting />
     </section>
+  )
+}
+
+/** The cartoon of you that walks in with reminders and cheers. */
+function BuddySetting() {
+  const enabled = useBuddy((s) => s.enabled)
+  const setEnabled = useBuddy((s) => s.setEnabled)
+  const call = useBuddy((s) => s.call)
+  return (
+    <Panel className="mt-3 flex flex-wrap items-center justify-between gap-3">
+      <span className="flex items-center gap-3">
+        <BuddyFigure pose="wave" className="h-14 w-auto shrink-0" />
+        <span>
+          <span className="block text-sm font-semibold">Cartoon buddy</span>
+          <span className="block text-xs text-muted-foreground">Walks in with reminders and cheers, based on today's goals.</span>
+        </span>
+      </span>
+      <span className="flex items-center gap-2">
+        <Button size="sm" variant="outline" onClick={call}>
+          Show him now
+        </Button>
+        <Segmented<'on' | 'off'>
+          label="Cartoon buddy"
+          value={enabled ? 'on' : 'off'}
+          onChange={(v) => setEnabled(v === 'on')}
+          options={[
+            { value: 'on', label: 'On' },
+            { value: 'off', label: 'Off' },
+          ]}
+        />
+      </span>
+    </Panel>
   )
 }
 
