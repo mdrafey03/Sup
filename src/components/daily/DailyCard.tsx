@@ -12,7 +12,7 @@ import { CHECKIN_RATINGS } from '@/lib/types'
  * labels and big white numbers. Fixed width and colours, because the card is exported.
  */
 
-const K = {
+export const K = {
   bg: '#1a1311',
   tileTop: '#3b2d29',
   tileBottom: '#271d1a',
@@ -30,7 +30,7 @@ const K = {
 const DISPLAY = "'Plus Jakarta Sans Variable', 'Montserrat Variable', system-ui, sans-serif"
 
 /** Embossed text: a crisp dark shadow under, a faint light edge on top. */
-const EMBOSS = '0 2px 0 rgba(0,0,0,0.55), 0 4px 10px rgba(0,0,0,0.45)'
+export const EMBOSS = '0 2px 0 rgba(0,0,0,0.55), 0 4px 10px rgba(0,0,0,0.45)'
 
 const STATUS: Record<GoalStatus, { color: string; word: string }> = {
   hit: { color: K.met, word: 'MET' },
@@ -40,7 +40,7 @@ const STATUS: Record<GoalStatus, { color: string; word: string }> = {
 }
 
 /** A chunky raised tile: lit from above, shaded below, with a deep soft shadow. */
-const clay = (radius = 22): CSSProperties => ({
+export const clay = (radius = 22): CSSProperties => ({
   position: 'relative',
   borderRadius: radius,
   background: `linear-gradient(180deg, ${K.tileTop} 0%, ${K.tileBottom} 100%)`,
@@ -52,7 +52,7 @@ const clay = (radius = 22): CSSProperties => ({
   ].join(', '),
 })
 
-function Sheet({ children }: { children: ReactNode }) {
+export function Sheet({ children }: { children: ReactNode }) {
   return (
     <div
       style={{
@@ -70,9 +70,28 @@ function Sheet({ children }: { children: ReactNode }) {
   )
 }
 
-function HeaderTile({ member, kicker, date }: { member: Member; kicker: string; date: string }) {
+export function HeaderTile({ member, kicker, date, badge }: { member: Member; kicker: string; date: string; badge?: string }) {
   return (
     <div style={{ ...clay(28), padding: '18px 20px 20px' }}>
+      {badge && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 18,
+            right: 18,
+            padding: '5px 10px',
+            borderRadius: 10,
+            fontSize: 10.5,
+            fontWeight: 900,
+            letterSpacing: '0.08em',
+            color: '#1a1311',
+            background: `linear-gradient(180deg, ${K.orange}, ${K.orangeDeep})`,
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.5), 0 3px 0 rgba(0,0,0,0.5)',
+          }}
+        >
+          {badge}
+        </div>
+      )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <img src={markUrl} alt="" style={{ width: 46, height: 46, borderRadius: 13, boxShadow: '0 6px 12px rgba(0,0,0,0.5)' }} />
         <span
@@ -94,7 +113,7 @@ function HeaderTile({ member, kicker, date }: { member: Member; kicker: string; 
   )
 }
 
-function SectionTitle({ children, color }: { children: ReactNode; color: string }) {
+export function SectionTitle({ children, color }: { children: ReactNode; color: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '20px 4px 10px' }}>
       <span style={{ width: 6, height: 18, borderRadius: 6, background: color, boxShadow: `0 0 10px ${color}66` }} />
@@ -103,7 +122,7 @@ function SectionTitle({ children, color }: { children: ReactNode; color: string 
   )
 }
 
-function AutoLabel() {
+export function AutoLabel() {
   return (
     <span
       style={{
@@ -134,8 +153,8 @@ function Footnote({ basis, line }: { basis: string | null; line: string }) {
   )
 }
 
-const capLabel: CSSProperties = { fontSize: 12.5, fontWeight: 800, letterSpacing: '0.04em', color: K.label, textTransform: 'uppercase' }
-const bigValue: CSSProperties = { fontSize: 27, fontWeight: 900, letterSpacing: '-0.01em', color: K.ink, textShadow: EMBOSS, lineHeight: 1.1 }
+export const capLabel: CSSProperties = { fontSize: 12.5, fontWeight: 800, letterSpacing: '0.04em', color: K.label, textTransform: 'uppercase' }
+export const bigValue: CSSProperties = { fontSize: 27, fontWeight: 900, letterSpacing: '-0.01em', color: K.ink, textShadow: EMBOSS, lineHeight: 1.1 }
 
 /* ---------- Morning ---------- */
 
@@ -247,7 +266,7 @@ function GoalTile({ row }: { row: GoalRow }) {
 }
 
 /** A raised clay dial for the body score. */
-function ScoreOrb({ value, color }: { value: number | null; color: string }) {
+export function ScoreOrb({ value, color }: { value: number | null; color: string }) {
   const size = 104
   const stroke = 11
   const r = (size - stroke) / 2 - 2

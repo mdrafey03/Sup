@@ -2,7 +2,9 @@ import { toBlob } from 'html-to-image'
 
 /** Draws a card element into a sharp PNG (2× for phone screens). */
 export async function cardImage(node: HTMLElement, name: string) {
-  const blob = await toBlob(node, { pixelRatio: 2, cacheBust: true, backgroundColor: '#120c0b' })
+  // No cacheBust: it appends "?time" to every image URL, which breaks the blob: URLs
+  // stored photos are shown from (the photo then fails and the whole export with it).
+  const blob = await toBlob(node, { pixelRatio: 2, backgroundColor: '#120c0b' })
   if (!blob) throw new Error('The card could not be turned into an image.')
   return new File([blob], `${name}.png`, { type: 'image/png' })
 }

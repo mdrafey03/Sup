@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Printer, RotateCcw, Stamp } from 'lucide-rea
 import { useState, type ReactNode } from 'react'
 import { DailyBarChart, LineTrendChart } from '@/components/charts/charts'
 import { markUrl, wordmarkUrl } from '@/components/brand/Logo'
+import { CoverSend } from '@/components/report/CoverSend'
 import { PageHeader } from '@/components/shared/page'
 import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
@@ -856,6 +857,8 @@ export function ReportPage() {
           )}
         </div>
       </div>
+
+      <CoverSend member={member} kind={kind} periodKey={kind === 'weekly' ? key : month} />
 
       <article
         className="report-paper rounded-3xl p-4 shadow-[0_30px_80px_-30px_rgb(0_0_0/0.6)] md:p-7"
