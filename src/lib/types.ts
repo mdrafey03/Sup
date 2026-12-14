@@ -71,6 +71,10 @@ export interface FitnessDay {
   hrv?: string
   /** WHOOP recovery score that morning, 0–100. Filled by WHOOP sync only. */
   recovery?: string
+  /** Minutes trained, for session load (RPE × minutes). */
+  minutes?: string
+  /** Morning weight, fasted after the toilet, kg. */
+  weight?: string
   /** The end-of-day check-in for the trainer. */
   checkIn?: DailyCheckIn
   /** The morning plan: today's targets and habits, checked against the day at night. */
@@ -219,6 +223,16 @@ export interface WeekData {
   content: Partial<Record<ContentSlotId, ContentSlot>>
   finalized: boolean
   finalizedAt: string | null
+  /** The athlete's own words on the week, for the weekly report. */
+  reflection?: WeekReflection
+}
+
+export interface WeekReflection {
+  win?: string
+  obstacle?: string
+  focus?: string
+  /** The athlete's own rating of the week, 0–10. */
+  rating?: number
 }
 
 export const FITNESS_TEST_SECTIONS = [
@@ -335,6 +349,7 @@ export type GoalPeriod = 'weekly' | 'monthly'
 export const CHECKIN_RATINGS = [
   { key: 'intensity', label: 'Workout intensity', hint: 'How hard was today’s session?', goodHigh: true },
   { key: 'energy', label: 'Energy through the day', hint: 'How energetic did you feel?', goodHigh: true },
+  { key: 'sleepQuality', label: 'Sleep quality', hint: 'How well did you sleep last night?', goodHigh: true },
   { key: 'soreness', label: 'Soreness', hint: 'Muscle soreness right now', goodHigh: false },
   { key: 'fatigue', label: 'Fatigue', hint: 'How tired is your body?', goodHigh: false },
   { key: 'stress', label: 'Stress', hint: 'Mental stress today', goodHigh: false },
@@ -420,6 +435,13 @@ export interface WhoopLink {
   lastReport?: { days: number; sleep: number; steps: number; burn: number; latest: string | null }
 }
 
+export interface ModelStats {
+  height?: string
+  shoe?: string
+  eyes?: string
+  hair?: string
+}
+
 export interface Member {
   id: string
   name: string
@@ -428,6 +450,8 @@ export interface Member {
   trainer?: TrainerContact
   /** Standing daily targets and habits; each new day starts from these. */
   dailyTemplate?: DailyTemplate
+  /** Comp-card stats for modeling: height (cm), shoe size, eyes, hair. */
+  modelStats?: ModelStats
   age: string
   weight: string
   bf: string

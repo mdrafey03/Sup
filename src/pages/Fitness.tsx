@@ -508,7 +508,7 @@ export function FitnessPage() {
   const session: Session = { week, day }
   const blocks = sessionBlocks(fitness?.strength ?? [])
 
-  const setField = (key: 'type' | 'burn' | 'steps' | 'notes' | 'sleep' | 'rhr', value: string) =>
+  const setField = (key: 'type' | 'burn' | 'steps' | 'notes' | 'sleep' | 'rhr' | 'minutes' | 'weight', value: string) =>
     mutate((m) => {
       fitnessDraft(m, week, day)[key] = value
     })
@@ -554,6 +554,24 @@ export function FitnessPage() {
           placeholder="Push / Pull / Legs"
           value={fitness?.type ?? ''}
           onChange={(v) => setField('type', v)}
+        />
+        <Field
+          label="Session length"
+          numeric
+          unit="min"
+          placeholder="60"
+          hint="With the intensity rating, this gives the session load."
+          value={fitness?.minutes ?? ''}
+          onChange={(v) => setField('minutes', v)}
+        />
+        <Field
+          label="Morning weight"
+          numeric
+          unit="kg"
+          placeholder="81.9"
+          hint="Fasted, after the toilet. The 7-day average is the trend."
+          value={fitness?.weight ?? ''}
+          onChange={(v) => setField('weight', v)}
         />
         <Field label="Calories burned" numeric unit="kcal" value={fitness?.burn ?? ''} onChange={(v) => setField('burn', v)} />
         <Field label="Steps" numeric value={fitness?.steps ?? ''} onChange={(v) => setField('steps', v)} />

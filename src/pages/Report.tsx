@@ -3,11 +3,14 @@ import { useState, type ReactNode } from 'react'
 import { DailyBarChart, LineTrendChart } from '@/components/charts/charts'
 import { markUrl, wordmarkUrl } from '@/components/brand/Logo'
 import { CoverSend } from '@/components/report/CoverSend'
+import { ReflectionEditor } from '@/components/report/Reflection'
+import { LOAD_ZONE, loadSummary, weekWeightTrend } from '@/lib/load'
 import { PageHeader } from '@/components/shared/page'
 import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
 import {
   DAY_LONG,
+  addDays,
   DAY_SHORT,
   datesInMonth,
   datesInWeek,
@@ -449,6 +452,47 @@ function SheetHeader({ member, title, period, status }: { member: Member; title:
   )
 }
 
+/* ---------- Athlete's words, load and weight trend ---------- */
+
+function WeekWords({ member, weekKey }: { member: Member; weekKey: string }) {
+  const r = member.weeks[weekKey]?.reflection
+  if (!r || !(r.win || r.obstacle || r.focus || r.rating !== undefined)) return null
+  return (
+    <Section title="In my words" color={C.goals}>
+      <Tiles>
+        <Tile color="#3fd0a4" label="Biggest win" value={r.win || '—'} />
+        <Tile color={C.nutrition} label="What got in the way" value={r.obstacle || '—'} />
+        <Tile color={C.goals} label="Focus for next week" value={r.focus || '—'} />
+        <Tile color={C.body} label="My rating of the week" value={r.rating === undefined ? '—' : `${r.rating} / 10`} />
+      </Tiles>
+    </Section>
+  )
+}
+
+/** Session load (RPE × minutes) to the week's last day, and the 7-day morning-weight average. */
+function LoadAndWeight({ member, weekKey }: { member: Member; weekKey: string }) {
+  const end = addDays(new Date(`${weekKey}T12:00:00`), 6)
+  const load = loadSummary(member, end)
+  const weight = weekWeightTrend(member, weekKey)
+  if (load.logged === 0 && weight.count === 0) return null
+  const zone = LOAD_ZONE[load.zone]
+  return (
+    <Section title="Load and weight trend" color={C.fitness}>
+      <Tiles>
+        <Tile color={C.fitness} label="Week load" value={formatNumber(load.acute, 0)} note="Intensity × minutes, summed" />
+        <Tile color={C.fitness} label="Load ratio" value={load.ratio === null ? '—' : load.ratio.toFixed(2)} note={`${zone.label} · vs 4-week average ${formatNumber(load.chronic, 0)}`} />
+        <Tile color={C.body} label="Morning weight, 7-day avg" value={withUnit(weight.avg, 'kg')} note={`${weight.count} of 7 mornings weighed`} />
+        <Tile
+          color={C.body}
+          label="Change on last week"
+          value={weight.change === null ? '—' : `${weight.change > 0 ? '+' : weight.change < 0 ? '−' : ''}${withUnit(Math.abs(weight.change), 'kg')}`}
+          note={weight.prevAvg === null ? 'No average for last week' : `from ${withUnit(weight.prevAvg, 'kg')}`}
+        />
+      </Tiles>
+    </Section>
+  )
+}
+
 /* ---------- Weekly ---------- */
 
 function WeeklyReport({ member, weekKey, week }: { member: Member; weekKey: string; week: WeekData }) {
@@ -504,6 +548,10 @@ function WeeklyReport({ member, weekKey, week }: { member: Member; weekKey: stri
       <Section title="Highlights" color="#3fd0a4">
         <Highlights {...notes} />
       </Section>
+
+      <WeekWords member={member} weekKey={weekKey} />
+
+      <LoadAndWeight member={member} weekKey={weekKey} />
 
       <Section title="Training, day by day" color={C.fitness}>
         <Table head={['Day', 'Focus', 'Exercises', 'Sets', 'Supersets', 'Cardio', 'Burn', 'Steps', 'Sleep', 'RHR', 'Recovery']}>
@@ -858,6 +906,7 @@ export function ReportPage() {
         </div>
       </div>
 
+      {kind === 'weekly' && <ReflectionEditor member={member} weekKey={key} />}
       <CoverSend member={member} kind={kind} periodKey={kind === 'weekly' ? key : month} />
 
       <article

@@ -41,7 +41,33 @@ function Profile() {
         <Field label="Starting weight" numeric unit="kg" value={member.weight} onChange={(v) => set('weight', v)} />
         <Field label="Starting body fat" numeric unit="%" value={member.bf} onChange={(v) => set('bf', v)} />
       </Panel>
+      <ModelStatsPanel />
     </section>
+  )
+}
+
+/** Comp-card stats agencies ask for; chest, waist and hips come from the Body log. */
+function ModelStatsPanel() {
+  const member = useMember()
+  const stats = member.modelStats ?? {}
+  const set = (key: keyof NonNullable<typeof member.modelStats>, value: string) =>
+    mutate((m) => {
+      m.modelStats ??= {}
+      m.modelStats[key] = value
+    })
+  return (
+    <Panel className="mt-3">
+      <h3 className="font-display text-base font-extrabold">Model stats</h3>
+      <p className="mb-3 text-xs text-muted-foreground">
+        For the modeling coach's cover image, like a comp card. Chest, waist and hips come from your latest Body log.
+      </p>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Field label="Height" numeric unit="cm" placeholder="183" value={stats.height ?? ''} onChange={(v) => set('height', v)} />
+        <Field label="Shoe size" placeholder="UK 9" value={stats.shoe ?? ''} onChange={(v) => set('shoe', v)} />
+        <Field label="Eyes" placeholder="Brown" value={stats.eyes ?? ''} onChange={(v) => set('eyes', v)} />
+        <Field label="Hair" placeholder="Black, curly" value={stats.hair ?? ''} onChange={(v) => set('hair', v)} />
+      </div>
+    </Panel>
   )
 }
 

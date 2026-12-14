@@ -30,10 +30,10 @@ export function CheckInHistory({ member }: { member: Member }) {
 
   return (
     <Panel className="overflow-x-auto p-0 md:p-0">
-      <table className="w-full min-w-[640px] text-sm">
+      <table className="w-full min-w-[760px] text-sm">
         <thead>
           <tr className="border-b border-border text-left text-[11px] text-muted-foreground uppercase">
-            {['Day', 'Body score', 'Intensity', 'Energy', 'Soreness', 'Fatigue', 'Stress', 'Water', 'Sleep', 'Sent'].map((h) => (
+            {['Day', 'Body score', 'Intensity', 'Load', 'Energy', 'Sleep quality', 'Soreness', 'Fatigue', 'Stress', 'Water', 'Sleep', 'Sent'].map((h) => (
               <th key={h} scope="col" className="px-3 py-2 font-semibold">
                 {h}
               </th>
@@ -48,7 +48,11 @@ export function CheckInHistory({ member }: { member: Member }) {
               </th>
               <td className="px-3 py-2 font-black tabular-nums">{checkIn ? (body.score ?? '–') : '–'}</td>
               <td className="px-3 py-2">{cell(checkIn?.ratings.intensity)}</td>
+              <td className="px-3 py-2 tabular-nums">
+                {checkIn?.ratings.intensity !== undefined && snap.minutes ? Math.round(checkIn.ratings.intensity * snap.minutes) : '–'}
+              </td>
               <td className="px-3 py-2">{cell(checkIn?.ratings.energy, true)}</td>
+              <td className="px-3 py-2">{cell(checkIn?.ratings.sleepQuality, true)}</td>
               <td className="px-3 py-2">{cell(checkIn?.ratings.soreness)}</td>
               <td className="px-3 py-2">{cell(checkIn?.ratings.fatigue)}</td>
               <td className="px-3 py-2">{cell(checkIn?.ratings.stress)}</td>

@@ -1,4 +1,4 @@
-import { BedDouble, Droplets, Dumbbell, Flame, Footprints, HeartPulse } from 'lucide-react'
+import { BedDouble, Droplets, Dumbbell, Flame, Footprints, HeartPulse, Scale } from 'lucide-react'
 import { useState } from 'react'
 import { ReportCard } from '@/components/daily/DailyCard'
 import { MorningPlan, editPlan, planFor } from '@/components/daily/MorningPlan'
@@ -168,6 +168,28 @@ export function CheckInPage() {
     return (
       <>
         {header}
+        <section className="mb-6">
+          <SectionHeading title="Morning check" description="Weigh in fasted, after the toilet: the 7-day average is the trend coaches read." />
+          <Panel className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <Field
+              className="sm:w-48"
+              label="Morning weight"
+              numeric
+              unit="kg"
+              value={data.fitness[day]?.weight ?? ''}
+              onChange={(v) => mutate((m) => void (fitnessDraft(m, week, day).weight = v))}
+            />
+            <p className="text-sm text-muted-foreground sm:mb-3">
+              {snap.weightAvg !== null ? (
+                <>
+                  7-day average <b className="text-foreground">{formatNumber(snap.weightAvg)} kg</b>
+                </>
+              ) : (
+                'Weigh in a few mornings to see your 7-day average.'
+              )}
+            </p>
+          </Panel>
+        </section>
         <MorningPlan member={member} week={week} day={day} dateLabel={snap.label} />
       </>
     )
@@ -242,7 +264,47 @@ export function CheckInPage() {
           />
           <Auto icon={Flame} label="Protein eaten" color="var(--fuel)" value={snap.protein ? `${Math.round(snap.protein)} g` : '—'} />
           <Auto icon={Dumbbell} label="Cardio" color="var(--cardio)" value={snap.cardioMinutes ? `${formatNumber(snap.cardioMinutes)} min` : '—'} />
+          <Auto
+            icon={Scale}
+            label="Morning weight"
+            color="var(--body)"
+            value={snap.morningWeight !== null ? `${formatNumber(snap.morningWeight)} kg` : snap.weightAvg !== null ? `avg ${formatNumber(snap.weightAvg)} kg` : '—'}
+          />
+          <Auto
+            icon={Flame}
+            label="Protein spread"
+            color="var(--fuel)"
+            value={snap.proteinMeals ? `${snap.proteinHits}/${snap.proteinMeals} meals ${snap.proteinThreshold} g+` : '—'}
+          />
         </div>
+      </section>
+
+      <section className="mb-6">
+        <SectionHeading
+          title="Session"
+          description="Minutes trained × your workout intensity (0–10) = session load, the number elite coaches track week to week."
+        />
+        <Panel className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <Field
+            className="sm:w-48"
+            label="Session length"
+            numeric
+            unit="min"
+            placeholder={snap.cardioMinutes ? String(snap.cardioMinutes) : '60'}
+            value={data.fitness[day]?.minutes ?? ''}
+            onChange={(v) => mutate((m) => void (fitnessDraft(m, week, day).minutes = v))}
+          />
+          <p className="text-sm text-muted-foreground sm:mb-3">
+            {checkIn.ratings.intensity !== undefined && snap.minutes ? (
+              <>
+                Load <b className="text-foreground">{formatNumber(Math.round(checkIn.ratings.intensity * snap.minutes), 0)}</b> ({checkIn.ratings.intensity} ×{' '}
+                {formatNumber(snap.minutes, 0)} min)
+              </>
+            ) : (
+              'Rate workout intensity below and add the minutes to get the load.'
+            )}
+          </p>
+        </Panel>
       </section>
 
       <section className="mb-6">

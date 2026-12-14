@@ -2,6 +2,7 @@ import { forwardRef, type CSSProperties } from 'react'
 import { EMBOSS, HeaderTile, K, ScoreOrb, SectionTitle, Sheet, bigValue, capLabel, clay } from '@/components/daily/DailyCard'
 import { datesInMonth, datesInWeek, isoWeekNumber, monthKeyOfWeek, monthLabel, weekRangeLabel } from '@/lib/dates'
 import { formatNumber, num, valueAsOf, withUnit } from '@/lib/metrics'
+import { LOAD_ZONE, loadSummary, weightTrend } from '@/lib/load'
 import { usePhotoUrl } from '@/lib/photos'
 import { bodyChanges, highlights, instagramForMonth, periodTotals, personalRecords, scorecard, testsInPeriod, weeksOfMonth, type Rating } from '@/lib/report'
 import type { Member, PhotoRef, WeekData } from '@/lib/types'
@@ -136,7 +137,33 @@ export const ReportCover = forwardRef<
   const trained = lived.filter((d) => d.trained).length
   const stepValues = lived.map((d) => d.steps)
 
+  const periodEnd = dates[Math.min(t.daysElapsed, dates.length) - 1] ?? dates[dates.length - 1]
+  const load = loadSummary(member, periodEnd)
+  const zone = LOAD_ZONE[load.zone]
+  const wt = weightTrend(member, periodEnd)
+  const reflection = weekly ? member.weeks[periodKey]?.reflection : undefined
+  const hasWords = Boolean(reflection && (reflection.win || reflection.obstacle || reflection.focus || reflection.rating !== undefined))
+
   const modeling = audience === 'modeling'
+  // Comp-card stats: height, measurements as of the period, shoe, eyes, hair.
+  const latest = (field: 'chest' | 'waist' | 'hip') => {
+    const keys = Object.keys(member.weeks).filter((k) => k <= lastWeek).sort().reverse()
+    for (const k of keys) {
+      const v = num(member.weeks[k].physique[field])
+      if (v !== null) return v
+    }
+    return null
+  }
+  const ms = member.modelStats ?? {}
+  const compCard: [string, string][] = [
+    ['Height', ms.height ? `${ms.height} cm` : '—'],
+    ['Chest', latest('chest') !== null ? `${latest('chest')} cm` : '—'],
+    ['Waist', latest('waist') !== null ? `${latest('waist')} cm` : '—'],
+    ['Hips', latest('hip') !== null ? `${latest('hip')} cm` : '—'],
+    ['Shoe', ms.shoe || '—'],
+    ['Eyes', ms.eyes || '—'],
+    ['Hair', ms.hair || '—'],
+  ]
   const pw = modeling ? photoWeek(member, weeks) : undefined
   const ig = weekly
     ? (() => {
@@ -215,6 +242,17 @@ export const ReportCover = forwardRef<
           </>
         )}
 
+        {modeling && (
+          <div style={{ ...clay(18), marginTop: 12, padding: '10px 12px', display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4 }}>
+            {compCard.map(([label, value]) => (
+              <div key={label} style={{ textAlign: 'center' }}>
+                <div style={{ fontSize: 9, fontWeight: 800, letterSpacing: '0.06em', color: K.label, textTransform: 'uppercase' }}>{label}</div>
+                <div style={{ marginTop: 2, fontSize: 12.5, fontWeight: 900, textShadow: EMBOSS }}>{value}</div>
+              </div>
+            ))}
+          </div>
+        )}
+
         <SectionTitle color={K.teal}>TRAINING & NUTRITION</SectionTitle>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
           <Stat label="Trained" value={`${trained} / ${t.daysElapsed}`} note="days" />
@@ -223,6 +261,9 @@ export const ReportCover = forwardRef<
           <Stat label="Protein" value={protein === null ? '—' : `${protein} g`} note="a day" />
           <Stat label="Eaten" value={intake === null ? '—' : formatNumber(intake, 0)} note="kcal a day" />
           <Stat label="Burned" value={burn === null ? '—' : formatNumber(burn, 0)} note="kcal a day" />
+          <Stat label="Load" value={load.logged ? formatNumber(load.acute, 0) : '—'} note="last 7 days" />
+          <Stat label="Load ratio" value={load.ratio === null ? '—' : load.ratio.toFixed(2)} note={zone.label.toLowerCase()} />
+          <Stat label="Weight avg" value={wt.avg === null ? '—' : `${formatNumber(wt.avg)} kg`} note={wt.change === null ? '7 mornings' : `${wt.change > 0 ? '+' : wt.change < 0 ? '−' : ''}${formatNumber(Math.abs(wt.change))} kg on last wk`} />
         </div>
         <div style={{ ...clay(20), marginTop: 10, padding: '12px 14px 14px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -265,6 +306,29 @@ export const ReportCover = forwardRef<
               <Stat label="Profile visits" value={n0(ig.visits)} />
               <Stat label="Reels" value={n0(ig.reels)} />
               <Stat label="Stories" value={n0(ig.stories)} />
+            </div>
+          </>
+        )}
+
+        {hasWords && reflection && (
+          <>
+            <SectionTitle color={K.orange}>IN MY WORDS</SectionTitle>
+            <div style={{ ...clay(20), padding: '6px 16px' }}>
+              {(
+                [
+                  ['Biggest win', reflection.win],
+                  ['What got in the way', reflection.obstacle],
+                  ['Focus for next week', reflection.focus],
+                  ['My rating', reflection.rating === undefined ? undefined : `${reflection.rating} / 10`],
+                ] as const
+              )
+                .filter(([, v]) => v)
+                .map(([label, v], i) => (
+                  <div key={label} style={{ ...row, borderTop: i ? row.borderTop : 'none', alignItems: 'flex-start' }}>
+                    <span style={{ ...capLabel, fontSize: 10.5, width: 110, flexShrink: 0, paddingTop: 2 }}>{label}</span>
+                    <span style={{ flex: 1, textAlign: 'right', fontSize: 13, fontWeight: 800, lineHeight: 1.35 }}>{v}</span>
+                  </div>
+                ))}
             </div>
           </>
         )}

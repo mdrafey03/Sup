@@ -1,5 +1,6 @@
 import { DAY_LONG, dateOfDay, formatDate } from './dates'
 import { dayCardioMinutes, dayDistance, dayExercises, dayMacros, daySupersets, dayWorkingSets, formatNumber, hasTraining, num, valueAsOf } from './metrics'
+import { proteinSpread, sessionMinutes, weightTrend } from './load'
 import type { CheckInRating, DayIndex, FitnessDay, Member, WeekKey } from './types'
 import { CHECKIN_RATINGS } from './types'
 
@@ -45,6 +46,15 @@ export interface DaySnapshot {
   protein: number
   calories: number
   weight: number | null
+  /** Minutes trained (typed, else cardio), for session load. */
+  minutes: number | null
+  /** That morning's fasted weight, and the 7-day average to the day. */
+  morningWeight: number | null
+  weightAvg: number | null
+  /** Meals with a proper protein feed (about 0.25 g/kg, 20 g+), of meals with any protein. */
+  proteinHits: number
+  proteinMeals: number
+  proteinThreshold: number
 }
 
 /** Everything the app already knows about the day, so the check-in never asks twice. */
@@ -71,6 +81,13 @@ export function daySnapshot(member: Member, week: WeekKey, day: DayIndex): DaySn
     protein: macros.pro,
     calories: macros.cal,
     weight: valueAsOf(member, 'weight', week),
+    minutes: sessionMinutes(f),
+    morningWeight: num(f?.weight),
+    weightAvg: weightTrend(member, dateOfDay(week, day)).avg,
+    ...(() => {
+      const spread = proteinSpread(w?.nutrition[day], num(f?.weight) ?? valueAsOf(member, 'weight', week))
+      return { proteinHits: spread.hits, proteinMeals: spread.meals.length, proteinThreshold: spread.threshold }
+    })(),
   }
 }
 
@@ -117,6 +134,9 @@ export function bodyScore(snap: DaySnapshot, ratings: Partial<Record<CheckInRati
   if ((ratings.stress ?? 0) >= 7) advice.push('Stress is high: wind down early and protect your sleep tonight.')
   if (snap.sleep !== null && snap.sleep < 7) advice.push(`Slept ${snap.sleep} h: aim for 7–8 h tonight.`)
   if (snap.recovery !== null && snap.recovery < 34) advice.push('WHOOP recovery is low: keep tomorrow easy.')
+  if (snap.proteinMeals >= 2 && snap.proteinHits < Math.min(4, snap.proteinMeals)) {
+    advice.push(`Spread protein: ${snap.proteinHits} of ${snap.proteinMeals} meals had ${snap.proteinThreshold} g or more. Aim for 4 feeds of about ${snap.proteinThreshold} g, every 3–4 hours.`)
+  }
   if (snap.trained && snap.protein > 0 && snap.weight && snap.protein < snap.weight * 1.6) {
     advice.push(`Protein is ${Math.round(snap.protein)} g: add some before bed to support repair.`)
   }
@@ -130,7 +150,7 @@ export function bodyScore(snap: DaySnapshot, ratings: Partial<Record<CheckInRati
   const intensity = ratings.intensity
   const load =
     intensity !== undefined
-      ? `${ratingBand(intensity)} (${intensity}/10)`
+      ? `${ratingBand(intensity)} (${intensity}/10)${snap.minutes ? ` · ${formatNumber(snap.minutes, 0)} min · load ${formatNumber(Math.round(intensity * snap.minutes), 0)}` : ''}`
       : snap.burn !== null && snap.burn > 0
         ? snap.burn > 3000
           ? 'high (by calories)'
@@ -186,7 +206,7 @@ export function reportText(
   } else {
     lines.push('• _Rest day_')
   }
-  lines.push(`• Intensity ${rated(ratings.intensity)}`)
+  lines.push(`• Intensity ${rated(ratings.intensity)}${snap.minutes ? ` · *${formatNumber(snap.minutes, 0)} min*` : ''}${ratings.intensity !== undefined && snap.minutes ? ` · load *${formatNumber(Math.round(ratings.intensity * snap.minutes), 0)}*` : ''}`)
   if (snap.burn !== null || snap.steps !== null) {
     lines.push(`• ${[snap.burn !== null && `Burned *${formatNumber(snap.burn, 0)} kcal*`, snap.steps !== null && `Steps *${formatNumber(snap.steps, 0)}*`].filter(Boolean).join(' · ')}`)
   }
@@ -195,6 +215,8 @@ export function reportText(
   lines.push(`• Sleep ${snap.sleep !== null ? `*${snap.sleep} h*` : '_not logged_'}${snap.recovery !== null ? ` · Recovery *${snap.recovery}%*` : ''}`)
   if (snap.rhr !== null) lines.push(`• Resting HR *${snap.rhr} bpm*${snap.hrv !== null ? ` · HRV *${snap.hrv} ms*` : ''}`)
   lines.push(`• Water ${water !== null ? `*${formatNumber(water)} / ${body.hydrationTarget} L*` : '_not logged_'}`)
+  if (snap.morningWeight !== null) lines.push(`• Morning weight *${formatNumber(snap.morningWeight)} kg*${snap.weightAvg !== null ? ` · 7-day avg _${formatNumber(snap.weightAvg)} kg_` : ''}`)
+  if (snap.proteinMeals) lines.push(`• Protein spread *${snap.proteinHits} of ${snap.proteinMeals} meals* with ${snap.proteinThreshold} g+`)
 
   lines.push(...waSection('🧠', 'How I feel'))
   for (const r of CHECKIN_RATINGS) {

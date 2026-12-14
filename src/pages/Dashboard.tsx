@@ -6,6 +6,7 @@ import { DailyBarChart } from '@/components/charts/lazy'
 import { CountUp, Reveal } from '@/components/motion/motion'
 import { Field } from '@/components/shared/fields'
 import { GOAL_ICONS, GoalMeter, goalStatus, goalValueLine, toneClass } from '@/components/shared/goals'
+import { LoadPanel } from '@/components/load/LoadPanel'
 import { Panel, SectionHeading, StatTile } from '@/components/shared/page'
 import { ProgressRing } from '@/components/shared/ProgressRing'
 import { Segmented } from '@/components/shared/Segmented'
@@ -298,7 +299,7 @@ function TodayCard() {
   const fitness = week?.fitness[today]
   const macros = dayMacros(week?.nutrition[today])
 
-  const set = (field: 'steps' | 'burn' | 'sleep' | 'rhr', value: string) =>
+  const set = (field: 'steps' | 'burn' | 'sleep' | 'rhr' | 'weight', value: string) =>
     mutate((m) => {
       fitnessDraft(m, key, today)[field] = value
     })
@@ -314,6 +315,15 @@ function TodayCard() {
         <Field label="Calories burned" numeric unit="kcal" value={fitness?.burn ?? ''} onChange={(v) => set('burn', v)} />
         <Field label="Sleep last night" numeric unit="h" value={fitness?.sleep ?? ''} onChange={(v) => set('sleep', v)} />
         <Field label="Resting HR" numeric unit="bpm" value={fitness?.rhr ?? ''} onChange={(v) => set('rhr', v)} />
+        <Field
+          className="col-span-2"
+          label="Morning weight"
+          numeric
+          unit="kg"
+          hint="Fasted, after the toilet. The 7-day average is your trend."
+          value={fitness?.weight ?? ''}
+          onChange={(v) => set('weight', v)}
+        />
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
         <div className="rounded-xl bg-accent/70 p-3">
@@ -420,6 +430,10 @@ export function Dashboard() {
       </section>
 
       <RecoveryStrip />
+
+      <section aria-label="Training load and weight trend" className="mb-8">
+        <LoadPanel member={member} />
+      </section>
 
       <CheckInCard />
 

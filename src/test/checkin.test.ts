@@ -21,6 +21,12 @@ const snap = (over: Partial<DaySnapshot> = {}): DaySnapshot => ({
   protein: 150,
   calories: 2300,
   weight: 78,
+  minutes: null,
+  morningWeight: null,
+  weightAvg: null,
+  proteinHits: 0,
+  proteinMeals: 0,
+  proteinThreshold: 20,
   ...over,
 })
 
@@ -75,5 +81,20 @@ describe('daily check-in', () => {
     expect(text).toMatch(/Goals hit: \*9\/12\*/)
     expect(text).toMatch(/^> 📝 Left shoulder tight$/m)
     expect(whatsappLink('hi there', '+91 98765 43210')).toBe('https://wa.me/919876543210?text=hi%20there')
+  })
+})
+
+describe('elite additions to the daily report', () => {
+  it('shows session minutes and load (intensity × minutes)', () => {
+    const text = reportText(blankMember('Rafey'), snap({ minutes: 60 }), { intensity: 8 }, null, '')
+    expect(text).toMatch(/Intensity \*8\/10\* _high_ · \*60 min\* · load \*480\*/)
+    expect(bodyScore(snap({ minutes: 60 }), { intensity: 8 }, null).load).toBe('high (8/10) · 60 min · load 480')
+  })
+
+  it('adds morning weight with the 7-day average, and the protein spread', () => {
+    const text = reportText(blankMember('Rafey'), snap({ morningWeight: 81.9, weightAvg: 82.2, proteinMeals: 4, proteinHits: 3, proteinThreshold: 20 }), {}, null, '')
+    expect(text).toMatch(/Morning weight \*81\.9 kg\* · 7-day avg _82\.2 kg_/)
+    expect(text).toMatch(/Protein spread \*3 of 4 meals\* with 20 g\+/)
+    expect(bodyScore(snap({ proteinMeals: 4, proteinHits: 2 }), {}, null).advice.join(' ')).toMatch(/Spread protein: 2 of 4 meals/)
   })
 })

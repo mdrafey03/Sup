@@ -319,6 +319,9 @@ export const ReportCard = forwardRef<
     ['HRV', snap.hrv !== null ? `${snap.hrv}` : '—'],
     ['Water', water !== null ? `${water} L` : '—'],
     ['Sets', snap.trained ? String(snap.sets) : 'Rest'],
+    ['Load', ratings.intensity !== undefined && snap.minutes ? `${Math.round(ratings.intensity * snap.minutes)}` : '—'],
+    ['Weight', snap.morningWeight !== null ? `${snap.morningWeight} kg` : '—'],
+    ['Protein meals', snap.proteinMeals ? `${snap.proteinHits}/${snap.proteinMeals}` : '—'],
   ]
   return (
     <div ref={ref}>
