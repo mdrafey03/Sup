@@ -2,7 +2,7 @@ import { ArrowRight, BedDouble, CircleCheck, CircleDashed, ClipboardCheck, Cloud
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { LogoMark } from '@/components/brand/Logo'
-import { DailyBarChart } from '@/components/charts/charts'
+import { DailyBarChart } from '@/components/charts/lazy'
 import { CountUp, Reveal } from '@/components/motion/motion'
 import { Field } from '@/components/shared/fields'
 import { GOAL_ICONS, GoalMeter, goalStatus, goalValueLine, toneClass } from '@/components/shared/goals'

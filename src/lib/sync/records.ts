@@ -64,9 +64,24 @@ export function recordsToDoc(records: RecordMap, device: DeviceFields): HubDoc {
   }
 }
 
+/**
+ * Frozen objects (everything the store's immer edits produce) can never change, so
+ * their text is worked out once. Each sync compares every week of every member with
+ * what the server last saw; without this a large history was re-serialised in full
+ * on every round, every few seconds.
+ */
+const canonicalCache = new WeakMap<object, string>()
+
 /** JSON with object keys sorted, so equal content always gives equal text. */
 export function canonical(value: unknown): string {
-  return JSON.stringify(sortKeys(value))
+  const cacheable = value !== null && typeof value === 'object' && Object.isFrozen(value)
+  if (cacheable) {
+    const hit = canonicalCache.get(value)
+    if (hit !== undefined) return hit
+  }
+  const text = JSON.stringify(sortKeys(value))
+  if (cacheable) canonicalCache.set(value, text)
+  return text
 }
 
 function sortKeys(value: unknown): unknown {

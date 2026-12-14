@@ -1,11 +1,11 @@
 import { Check, Copy, Image as ImageIcon, LoaderCircle, MessageCircle } from 'lucide-react'
-import { useRef, useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { toast } from 'sonner'
 import { Field } from '@/components/shared/fields'
 import { Panel } from '@/components/shared/page'
 import { Button } from '@/components/ui/button'
 import { whatsappLink } from '@/lib/checkin'
-import { shareCardImage } from '@/lib/share-card'
+import { preloadShareCard, shareCardImage } from '@/lib/share-card-lazy'
 import { mutate, useMember } from '@/store/hub'
 
 /**
@@ -31,6 +31,7 @@ export function SendBar({
   const member = useMember()
   const trainer = member.trainer
   const ref = useRef<HTMLDivElement>(null)
+  useEffect(preloadShareCard, [])
   const [busy, setBusy] = useState(false)
   const first = trainer?.name?.trim().split(/\s+/)[0]
 

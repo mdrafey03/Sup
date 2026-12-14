@@ -1,10 +1,10 @@
 import { Image as ImageIcon, LoaderCircle, Printer } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Panel, SectionHeading } from '@/components/shared/page'
 import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
-import { shareCardImage } from '@/lib/share-card'
+import { preloadShareCard, shareCardImage } from '@/lib/share-card-lazy'
 import type { Member } from '@/lib/types'
 import { ReportCover, type CoverAudience } from './ReportCover'
 
@@ -16,6 +16,7 @@ export function CoverSend({ member, kind, periodKey }: { member: Member; kind: '
   const [audience, setAudience] = useState<CoverAudience>('trainer')
   const [busy, setBusy] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  useEffect(preloadShareCard, [])
   const who = audience === 'trainer' ? 'trainer' : 'modeling coach'
 
   async function send() {

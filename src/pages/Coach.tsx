@@ -201,7 +201,7 @@ function AddClient({ onAdded }: { onAdded: (id: string) => void }) {
 function FrontPhoto({ id, label }: { id?: string; label: string }) {
   const url = usePhotoUrl(id)
   return url ? (
-    <img src={url} alt={`Front profile, ${label}`} className="aspect-[3/4] w-full rounded-xl object-cover" />
+    <img src={url} alt={`Front profile, ${label}`} loading="lazy" decoding="async" className="aspect-[3/4] w-full rounded-xl object-cover" />
   ) : (
     <div className="flex aspect-[3/4] w-full items-center justify-center rounded-xl bg-muted p-3 text-center text-xs text-muted-foreground">
       No front photo for {label.toLowerCase()}

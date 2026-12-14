@@ -7,12 +7,25 @@ export const SYNC_URL: string | undefined = import.meta.env.VITE_SYNC_URL || und
 
 export const useSync = create<SyncSnapshot & { available: boolean }>(() => ({ ...IDLE, available: Boolean(SYNC_URL) }))
 
-const PULL_EVERY_MS = 15_000
-const PUSH_AFTER_MS = 1_200
+/**
+ * How often to ask the server for other devices' changes. While data is changing
+ * (typed here or arriving from elsewhere) checks come quickly, so an edit on the
+ * phone shows on the laptop within seconds; once things go quiet they slow down
+ * again, keeping well inside the Worker's free request allowance.
+ */
+export const PULL_ACTIVE_MS = 4_000
+export const PULL_IDLE_MS = 15_000
+export const ACTIVE_FOR_MS = 120_000
+const PUSH_AFTER_MS = 800
+
+/** The wait before the next check, given when anything last changed. */
+export const pullDelay = (now: number, lastActivity: number) =>
+  now - lastActivity < ACTIVE_FOR_MS ? PULL_ACTIVE_MS : PULL_IDLE_MS
 
 let engine: SyncEngine | null = null
 let leader = false
 let pushTimer: ReturnType<typeof setTimeout> | undefined
+let lastActivity = 0
 
 const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('fittrack-sync')
 
@@ -38,6 +51,7 @@ channel?.addEventListener('message', (event: MessageEvent<Message>) => {
   } else if (message.type === 'hello' && leader && engine) {
     post({ type: 'status', snapshot: engine.snapshot })
   } else if (message.type === 'nudge' && leader) {
+    lastActivity = Date.now()
     scheduleSync()
   }
 })
@@ -65,11 +79,18 @@ function runAsLeader() {
   const run = () => {
     leader = true
     void engine!.sync()
-    setInterval(() => {
-      if (document.visibilityState === 'visible') void engine!.sync()
-    }, PULL_EVERY_MS)
+    const poll = () => {
+      setTimeout(async () => {
+        if (document.visibilityState === 'visible') await engine!.sync()
+        poll()
+      }, pullDelay(Date.now(), lastActivity))
+    }
+    poll()
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') void engine!.sync()
+      if (document.visibilityState !== 'visible') return
+      // Back on screen: someone may have used another device meanwhile.
+      lastActivity = Date.now()
+      void engine!.sync()
     })
     window.addEventListener('online', () => void engine!.sync())
   }
@@ -90,6 +111,7 @@ export async function startSync(host: SyncHost) {
 
 /** Something changed on this device. */
 export function notifyLocalChange() {
+  lastActivity = Date.now()
   if (leader) scheduleSync()
   else if (engine?.linked) post({ type: 'nudge' })
 }

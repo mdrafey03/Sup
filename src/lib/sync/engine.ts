@@ -50,6 +50,17 @@ export interface EngineOptions {
 }
 
 export const STATE_KEY = 'sync-state'
+/** Photos sent at once. A few in parallel hide each request's round trip without flooding a phone's upload. */
+export const PHOTO_UPLOADS_AT_ONCE = 3
+
+/** Runs `work` over every item, at most `limit` at a time. */
+export async function inParallel<T>(items: T[], limit: number, work: (item: T) => Promise<void>) {
+  let next = 0
+  const lane = async () => {
+    while (next < items.length) await work(items[next++])
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane))
+}
 export const DELETES_KEY = 'sync-photo-deletes'
 
 function latestByKey(records: RemoteRecord[]) {
@@ -78,6 +89,8 @@ export class SyncEngine {
   private running: Promise<void> | null = null
   private again = false
   private photoFetches = new Map<string, Promise<Blob | undefined>>()
+  /** The saved sync state holds a copy of every record, so it is only rewritten when something in it changed. */
+  private stateChanged = false
   private readonly options: EngineOptions
   snapshot: SyncSnapshot = IDLE
 
@@ -101,6 +114,7 @@ export class SyncEngine {
 
   private persist(state = this.state) {
     if (state !== this.state) return Promise.resolve()
+    this.stateChanged = false
     return this.options.local.setValue(STATE_KEY, state ?? undefined)
   }
 
@@ -193,7 +207,7 @@ export class SyncEngine {
         await this.push(state)
         await this.flushPhotoDeletes(state)
       } while (this.again && this.state === state)
-      await this.persist(state)
+      if (this.stateChanged) await this.persist(state)
       if (this.state === state) this.update({ status: 'synced', lastSyncedAt: Date.now(), photosLeft: 0 })
     } catch (error) {
       await this.persist(state).catch(() => {})
@@ -217,6 +231,7 @@ export class SyncEngine {
   private async pull(state: SyncState) {
     const { records, cursor } = await this.pullAll(state.cursor)
     if (records.length) await this.applyRemote(state, records)
+    if (state.cursor !== cursor) this.stateChanged = true
     state.cursor = cursor
   }
 
@@ -224,6 +239,7 @@ export class SyncEngine {
   private async applyRemote(state: SyncState, records: RemoteRecord[]) {
     const fresh = latestByKey(records).filter((r) => r.version > (state.base[r.key]?.v ?? 0))
     if (!fresh.length) return
+    this.stateChanged = true
     const opened = await Promise.all(
       fresh.map(async (record) => ({
         record,
@@ -261,16 +277,18 @@ export class SyncEngine {
     const uploaded = new Set(state.uploaded)
     const waiting = [...docPhotoIds(this.options.host.getDoc())].filter((id) => !uploaded.has(id))
     let left = waiting.length
-    if (left) this.update({ photosLeft: left })
-    for (const id of waiting) {
+    if (!left) return
+    this.update({ photosLeft: left })
+    await inParallel(waiting, PHOTO_UPLOADS_AT_ONCE, async (id) => {
       const blob = await this.options.local.getPhoto(id)
       // Not on this device means it came from another one, so the cloud has it already.
       if (blob) await this.api!.putPhoto(id, await sealPhoto(this.keys!.key, blob))
       uploaded.add(id)
       state.uploaded = [...uploaded]
+      this.stateChanged = true
       this.update({ photosLeft: --left })
       if (left % 5 === 0) await this.persist(state)
-    }
+    })
   }
 
   private async push(state: SyncState) {
@@ -294,6 +312,7 @@ export class SyncEngine {
       bytes = 0
       const { results } = await this.api!.push(sent.map(({ key, base, deleted, data }) => ({ key, base, deleted, data })))
       const conflicts: RemoteRecord[] = []
+      this.stateChanged = true
       results.forEach((result, i) => {
         if (result.ok) state.base[result.key] = { v: result.version, json: sent[i].json }
         else if (result.current.version > sent[i].base) conflicts.push(result.current)
@@ -306,8 +325,12 @@ export class SyncEngine {
       if (conflicts.length) await this.applyRemote(state, conflicts)
     }
 
-    for (const item of pending) {
-      const data = item.json === null ? null : await sealText(this.keys!.key, item.json)
+    // Encrypting is independent per record, so it all runs at once rather than one after another.
+    const sealed = await Promise.all(
+      pending.map((item) => (item.json === null ? null : sealText(this.keys!.key, item.json))),
+    )
+    for (const [i, item] of pending.entries()) {
+      const data = sealed[i]
       const size = (data?.length ?? 0) + item.key.length + 64
       if (batch.length >= MAX_PUSH_RECORDS || (batch.length && bytes + size > MAX_PUSH_BYTES * 0.9)) await send()
       batch.push({ key: item.key, base: item.base, deleted: data === null, data, json: item.json })
@@ -320,10 +343,11 @@ export class SyncEngine {
     const ids = (await this.options.local.getValue<string[]>(DELETES_KEY)) ?? []
     if (!ids.length) return
     const done = new Set<string>()
-    for (const id of ids) {
+    await inParallel(ids, PHOTO_UPLOADS_AT_ONCE, async (id) => {
       await this.api!.deletePhoto(id)
       done.add(id)
-    }
+    })
+    this.stateChanged = true
     state.uploaded = state.uploaded.filter((id) => !done.has(id))
     const now = (await this.options.local.getValue<string[]>(DELETES_KEY)) ?? []
     await this.options.local.setValue(DELETES_KEY, now.filter((id) => !done.has(id)))

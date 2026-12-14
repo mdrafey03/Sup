@@ -67,7 +67,7 @@ export function PhotoSlot({
             aria-label={`View ${label.toLowerCase()} full size`}
             className="size-full cursor-zoom-in"
           >
-            <img src={url} alt={label} className="size-full object-contain" />
+            <img src={url} alt={label} decoding="async" className="size-full object-contain" />
           </button>
         ) : (
           <button
