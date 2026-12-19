@@ -27,7 +27,8 @@ CREATE TABLE invites (
   created_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL,
   used_at INTEGER,
-  used_by TEXT REFERENCES users (id),
+  -- Who used it. Not a foreign key: the invite is claimed just before that user row is created.
+  used_by TEXT,
   revoked_at INTEGER
 );
 

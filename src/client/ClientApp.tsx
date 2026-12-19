@@ -126,7 +126,9 @@ function Title({ children, eyebrow }: { children: string; eyebrow?: string }) {
 function TodayPage() {
   const t = useT()
   const { user } = useUser()
-  const name = firstName(user)
+  // The name the coach typed in the invite, first word; Clerk sign-up does not ask for one.
+  const invited = useSession((s) => s.me?.name?.trim().split(/\s+/)[0])
+  const name = invited || firstName(user)
   return (
     <>
       <Title eyebrow={name ? t('today.greeting', { name }) : undefined}>{t('today.title')}</Title>
