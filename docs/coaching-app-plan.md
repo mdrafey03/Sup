@@ -1,6 +1,6 @@
 # Coaching app plan: for approval, nothing built yet
 
-*19 Dec 2026 · branch `coaching-app` (local only, not pushed) · your personal Fit Track stays exactly as it is*
+*19 Dec 2026, updated · branch `coaching-app` (local only, not pushed) · your personal Fit Track stays exactly as it is · no new brand or domain needed*
 
 ## What exists today
 
@@ -83,11 +83,20 @@ These reuse Fit Track's existing logging screens, simplified.
   - a nightly encrypted export to a separate private R2 location
   - a "download this client's data" button for you
 
-## 5. Branding and hosting
+## 5. Branding and hosting (nothing new to buy)
 
-- A brand file holds the name, logo, colours and wording, in the same look as the website. **You give me the name.**
-- The coaching app gets its own address, e.g. `app.<your-domain>` on Cloudflare Pages (free). Your personal Fit Track stays on rafeysupermodel.in.
-- Pointing your GoDaddy domain at Cloudflare is a step you do. I'll write it down click by click.
+- **Name and look:** the coaching app keeps the **Fit Track** name, logo and look, with "Coach Rafey" shown on client screens. All of it sits in one brand file, so a new name can be added later in minutes.
+- **Address:** a free sub-address of the domain you already own, e.g. **`coach.rafeysupermodel.in`**, hosted free on Cloudflare Pages.
+  - To set it up, you add one DNS record where rafeysupermodel.in is registered. I'll write the steps click by click.
+  - Until then it can run on a free `*.pages.dev` test address.
+
+## 5a. Your personal Fit Track does not change
+
+- **rafeysupermodel.in stays exactly as it is today:** same screens, same login, same data, same way of sending to your trainer. The coaching app is a separate copy with its own server and database, so nothing in it can touch your personal app or data.
+- **You use both:**
+  - **Your own training:** the personal Fit Track, as now.
+  - **Coaching:** the coach app, where you log in as Coach.
+- **Optional, later:** if you ever want your own logs inside the coach app too, I can copy them across once, with your OK.
 
 ## 6. Build order (each step only after your OK)
 
@@ -101,6 +110,5 @@ These reuse Fit Track's existing logging screens, simplified.
 
 ## What I need from you
 
-1. The **brand name** and the **domain** you bought.
-2. **Email code first** (phone OTP later as a paid add-on): OK?
-3. OK to start **step 1** on this branch (no server, nothing deployed).
+1. **Email code first** (phone OTP later as a paid add-on): OK?
+2. OK to start **step 1** on this branch (no server, nothing deployed). The goal is to be ready to take clients from January 2027.
