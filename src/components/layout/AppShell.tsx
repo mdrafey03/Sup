@@ -6,6 +6,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { toast } from 'sonner'
 import { Ambient } from '@/components/brand/Ambient'
 import { BuddyHost } from '@/components/buddy/Buddy'
+import { ViewSwitch } from '@/components/mode/ViewSwitch'
 import { LogoMark, Wordmark } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/brand/ThemeToggle'
 import { EASE_OUT } from '@/components/motion/motion'
@@ -118,6 +119,7 @@ function Sidebar() {
         <div className="px-1 py-1">
           <Brand />
         </div>
+        <ViewSwitch className="mt-5" />
         <nav aria-label="Main" className="mt-6 flex flex-1 flex-col gap-4 overflow-y-auto">
           {NAV_GROUPS.map((group) => (
             <div key={group.id} className="flex flex-col gap-0.5">
@@ -213,6 +215,7 @@ function MobileDock() {
         <SheetContent side="bottom" className="glass-strong rounded-t-3xl pb-[env(safe-area-inset-bottom)]">
           <SheetHeader>
             <Brand />
+            <ViewSwitch className="mt-3" />
             <SheetTitle className="mt-3 font-display text-xl font-extrabold">More</SheetTitle>
             <SheetDescription className="sr-only">Other sections of the hub</SheetDescription>
           </SheetHeader>
