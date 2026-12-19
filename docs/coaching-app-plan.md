@@ -22,12 +22,17 @@ Client data goes on new, separate Cloudflare resources (its own server, database
 
 ## 1. Accounts and security
 
-- **Sign-in:** Clerk email one-time code, plus Google, both free. **Phone OTP:** Clerk's SMS needs a paid plan and Indian SMS has a per-message cost, so I suggest email first and phone later. *(I'll confirm current Clerk pricing before we build.)*
+- **Sign-in: every client creates their own account.** They open your invite link, then set up their **email + their own password**. The email is confirmed once with a one-time code. After that they sign in with email and password (a one-time code or Google also work). Only then do they reach their own pages. All of this is free.
+- **Phone OTP:** Clerk's SMS needs a paid plan and Indian SMS has a per-message cost, so it comes later. *(I'll confirm current Clerk pricing before we build.)*
 - **Roles:** stored in Clerk, settable only by the server, never by the app. **No public sign-up:** clients join only through an invite you send (Clerk invitations).
 - **New Worker `coaching-api`:** checks the Clerk login token on every request. The rules are tested in code:
   - A client can only read and write their own rows.
   - A coach can only reach clients assigned to them.
   - Every coach view of client data is written to an audit log.
+- **Each client sees only their own data. Only the coach sees everyone.** Example: with 5 clients logging at the same time, each one sees just their own pages. They can't see a client list, names, photos or anything of anyone else.
+  - **Enforced on the server, not just hidden on screen.** Every request carries the person's login. The server answers only with that person's own data, or, for the coach, with their own clients' data. A client changing a link or ID gets "not allowed".
+  - **Photos follow the same rule.** They're never public links.
+  - **Proven by automated tests before launch.** The tests try "client A reads client B's logs/photos/plan" and must be refused. They also try "a client opens the coach board" and must be refused. Same for a signed-out visitor. These tests run on every change.
 - **Data:** a new D1 database `coaching`, separate from `fittrack-sync`. It's readable by the server, because the coach needs to see it, and encrypted on disk by Cloudflare. The intake/health form and counseling notes get an extra layer of encryption with a Worker secret key.
 - **Photos:** a private R2 bucket, never public. They are shown only through the Worker after the access check.
 - **Free tier:** Workers, D1, R2 (10 GB, no download fees) and Clerk's free plan cover far more than 1–20 clients. I'll check today's exact limits before we build.
