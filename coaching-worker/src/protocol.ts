@@ -29,6 +29,8 @@ export interface InviteRow {
   usedAt: number | null
   usedBy: string | null
   revokedAt: number | null
+  /** The client file the new account joins. */
+  fileId: string | null
 }
 
 export interface AuditRow {
@@ -51,6 +53,100 @@ export interface CoachingStore {
   claimInvite(id: string, userId: string, at: number): Promise<boolean>
   revokeInvite(id: string, at: number): Promise<void>
   audit(row: AuditRow): Promise<void>
+
+  /* Client files (step 3) */
+  createFile(file: FileRow): Promise<void>
+  getFile(id: string): Promise<FileRow | null>
+  fileForUser(userId: string): Promise<FileRow | null>
+  listFiles(coachId: string): Promise<FileRow[]>
+  updateFile(id: string, patch: Partial<Omit<FileRow, 'id' | 'coachId' | 'createdAt'>>): Promise<void>
+  addStageEvent(event: StageEventRow): Promise<void>
+  listStageEvents(fileId: string): Promise<StageEventRow[]>
+  addConsent(consent: ConsentRow): Promise<void>
+  latestConsent(fileId: string): Promise<ConsentRow | null>
+  withdrawConsent(fileId: string, at: number): Promise<void>
+  getIntake(fileId: string): Promise<{ sealed: string; updatedAt: number } | null>
+  putIntake(fileId: string, sealed: string, at: number, by: string): Promise<void>
+  addNote(note: NoteRow): Promise<void>
+  listNotes(fileId: string): Promise<NoteRow[]>
+  addPayment(payment: PaymentRow): Promise<void>
+  listPayments(fileId: string): Promise<PaymentRow[]>
+}
+
+/* ---------- Client files (step 3) ---------- */
+
+export const STAGES = ['enquiry', 'counseling', 'payment', 'fitness_test', 'active', 'paused', 'ended'] as const
+export type Stage = (typeof STAGES)[number]
+
+export interface FileRow {
+  id: string
+  coachId: string
+  /** Set once the person joins with their invite. */
+  userId: string | null
+  name: string
+  email: string
+  phone: string
+  source: string
+  stage: Stage
+  stageSince: number
+  /** A "yes" on the health safety check. */
+  doctorFlag: boolean
+  /** YYYY-MM-DD: the last day coaching is paid for. */
+  paidUntil: string | null
+  createdAt: number
+  endedAt: number | null
+}
+
+export interface StageEventRow {
+  fileId: string
+  from: Stage | null
+  to: Stage
+  at: number
+  note: string
+  actorId: string
+}
+
+export interface ConsentRow {
+  fileId: string
+  userId: string
+  version: string
+  lang: string
+  coaching: boolean
+  health: boolean
+  photos: boolean
+  adult: boolean
+  at: number
+  withdrawnAt: number | null
+}
+
+export interface NoteRow {
+  id: string
+  fileId: string
+  /** Sealed (encrypted) text. */
+  sealed: string
+  at: number
+  authorId: string
+}
+
+export interface PaymentRow {
+  id: string
+  fileId: string
+  /** Whole rupees. */
+  amount: number
+  /** YYYY-MM-DD */
+  paidOn: string
+  method: 'upi' | 'bank' | 'cash' | 'other'
+  reference: string
+  periodStart: string
+  periodEnd: string
+  note: string
+  createdAt: number
+}
+
+/** Encrypts intake and notes with a key only the server holds. */
+export interface Sealer {
+  seal(text: string): Promise<string>
+  open(sealed: string): Promise<string>
 }
 
 /** Who a request comes from, once Clerk's login token has been checked. */
@@ -73,7 +169,42 @@ export interface MeResponse {
   email: string | null
   /** For clients: their coach. */
   coach: { name: string } | null
+  /** For clients: their consent on record (current wording), or null. */
+  consent?: { version: string; photos: boolean } | null
+  /** For clients: whether the intake form has been filled in. */
+  intakeDone?: boolean
+  /** For clients: last paid day, YYYY-MM-DD. */
+  activeUntil?: string | null
 }
+
+export interface FileSummary {
+  id: string
+  name: string
+  email: string
+  phone: string
+  source: string
+  stage: Stage
+  stageSince: number
+  doctorFlag: boolean
+  paidUntil: string | null
+  hasAccount: boolean
+  consentGiven: boolean
+  intakeDone: boolean
+  createdAt: number
+}
+
+export interface FileDetail extends FileSummary {
+  history: { from: Stage | null; to: Stage; at: number; note: string }[]
+  consent: { version: string; at: number; photos: boolean; withdrawnAt: number | null } | null
+}
+
+export interface NoteView {
+  id: string
+  text: string
+  at: number
+}
+
+export type PaymentView = Omit<PaymentRow, 'fileId'>
 
 export interface ClientSummary {
   id: string
@@ -98,13 +229,20 @@ export interface InviteCreated extends InviteSummary {
 
 /* ---------- In-memory store for tests ---------- */
 
-export function memoryCoachingStore(): CoachingStore & { auditLog: AuditRow[] } {
+export function memoryCoachingStore(): CoachingStore & { auditLog: AuditRow[]; raw: { intakes: Map<string, { sealed: string; updatedAt: number }>; notes: NoteRow[] } } {
   const users = new Map<string, UserRow>()
   const invites = new Map<string, InviteRow>()
   const auditLog: AuditRow[] = []
+  const files = new Map<string, FileRow>()
+  const events: StageEventRow[] = []
+  const consents: ConsentRow[] = []
+  const intakes = new Map<string, { sealed: string; updatedAt: number }>()
+  const notes: NoteRow[] = []
+  const payments: PaymentRow[] = []
   const copy = <T>(v: T | undefined) => (v ? { ...v } : null)
   return {
     auditLog,
+    raw: { intakes, notes },
     async getUser(id) {
       return copy(users.get(id))
     },
@@ -140,6 +278,58 @@ export function memoryCoachingStore(): CoachingStore & { auditLog: AuditRow[] } 
     },
     async audit(row) {
       auditLog.push({ ...row })
+    },
+    async createFile(file) {
+      if (file.userId && [...files.values()].some((f) => f.userId === file.userId)) throw new Error('user already has a file')
+      files.set(file.id, { ...file })
+    },
+    async getFile(id) {
+      return copy(files.get(id))
+    },
+    async fileForUser(userId) {
+      return copy([...files.values()].find((f) => f.userId === userId))
+    },
+    async listFiles(coachId) {
+      return [...files.values()].filter((f) => f.coachId === coachId).map((f) => ({ ...f }))
+    },
+    async updateFile(id, patch) {
+      const file = files.get(id)
+      if (!file) return
+      if (patch.userId && [...files.values()].some((f) => f.id !== id && f.userId === patch.userId)) throw new Error('user already has a file')
+      Object.assign(file, patch)
+    },
+    async addStageEvent(event) {
+      events.push({ ...event })
+    },
+    async listStageEvents(fileId) {
+      return events.filter((e) => e.fileId === fileId).map((e) => ({ ...e }))
+    },
+    async addConsent(consent) {
+      consents.push({ ...consent })
+    },
+    async latestConsent(fileId) {
+      return copy(consents.filter((c) => c.fileId === fileId).at(-1))
+    },
+    async withdrawConsent(fileId, at) {
+      for (const c of consents) if (c.fileId === fileId && c.withdrawnAt === null) c.withdrawnAt = at
+    },
+    async getIntake(fileId) {
+      return copy(intakes.get(fileId))
+    },
+    async putIntake(fileId, sealed, at) {
+      intakes.set(fileId, { sealed, updatedAt: at })
+    },
+    async addNote(note) {
+      notes.push({ ...note })
+    },
+    async listNotes(fileId) {
+      return notes.filter((n) => n.fileId === fileId).map((n) => ({ ...n }))
+    },
+    async addPayment(payment) {
+      payments.push({ ...payment })
+    },
+    async listPayments(fileId) {
+      return payments.filter((p) => p.fileId === fileId).map((p) => ({ ...p }))
     },
   }
 }

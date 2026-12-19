@@ -15,6 +15,8 @@ import { Toaster } from '@/components/ui/sonner'
 import { COACHING } from '@/lib/coaching-api'
 import { cn } from '@/lib/utils'
 import { LiveClients } from './LiveClients'
+import { FileView } from './FileView'
+import { LivePipeline } from './Pipeline'
 
 /**
  * The coaching side, for the owner only. Step 1 is the frame: pages, navigation and
@@ -203,6 +205,13 @@ const STAGES: { name: string; hint: string }[] = [
 ]
 
 function PipelinePage() {
+  if (COACHING)
+    return (
+      <>
+        <PageHeader eyebrow="Coach" title="Pipeline" description="Every client's stage, from first enquiry to active coaching." />
+        <LivePipeline />
+      </>
+    )
   return (
     <>
       <PageHeader eyebrow="Coach" title="Pipeline" description="Every client's stage, from first enquiry to active coaching." />
@@ -282,6 +291,7 @@ const makeRouter = () =>
       { path: 'pipeline', element: <PipelinePage /> },
       { path: 'plans', element: <PlansPage /> },
       { path: 'reviews', element: <ReviewsPage /> },
+      { path: 'files/:id', element: <FileView /> },
       { path: '*', element: <ClientsPage /> },
     ],
   },

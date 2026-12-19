@@ -1,7 +1,7 @@
 import { BedDouble, CalendarCheck, Camera, ClipboardList, Droplets, Dumbbell, House, PenLine, Scale, ShieldCheck, UserRound, Utensils, type LucideIcon } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useClerk, useUser } from '@clerk/react'
-import { NavLink, Outlet, RouterProvider, createHashRouter } from 'react-router'
+import { Link, NavLink, Outlet, RouterProvider, createHashRouter } from 'react-router'
 import { BRAND } from '@/brand'
 import { Ambient } from '@/components/brand/Ambient'
 import { LogoMark, Wordmark } from '@/components/brand/Logo'
@@ -11,7 +11,10 @@ import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
 import { useLang, useT, type Lang } from '@/i18n'
 import type { StringKey } from '@/i18n/strings'
-import { useSession } from '@/lib/coaching-api'
+import { coachingApi, coachingErrorMessage, useSession } from '@/lib/coaching-api'
+import { ConfirmHost, confirmAction } from '@/components/shared/confirm'
+import { toast } from 'sonner'
+import { IntakePage } from './Intake'
 import { cn } from '@/lib/utils'
 
 /**
@@ -129,9 +132,26 @@ function TodayPage() {
   // The name the coach typed in the invite, first word; Clerk sign-up does not ask for one.
   const invited = useSession((s) => s.me?.name?.trim().split(/\s+/)[0])
   const name = invited || firstName(user)
+  const intakeDone = useSession((s) => s.me?.intakeDone)
   return (
     <>
       <Title eyebrow={name ? t('today.greeting', { name }) : undefined}>{t('today.title')}</Title>
+      {intakeDone ? (
+        <p className="mb-4 text-sm text-muted-foreground">
+          {t('intake.done')}{' '}
+          <Link to="/intake" className="font-semibold text-primary underline-offset-2 hover:underline">
+            {t('intake.title')}
+          </Link>
+        </p>
+      ) : (
+        <Link to="/intake" className="glass mb-4 flex items-center gap-3 rounded-2xl border border-primary/40 p-4">
+          <ClipboardList className="size-6 shrink-0 text-primary" aria-hidden />
+          <span>
+            <span className="block font-display text-base font-extrabold">{t('intake.cta')}</span>
+            <span className="block text-sm text-muted-foreground">{t('intake.ctaBody')}</span>
+          </span>
+        </Link>
+      )}
       <EmptyState title={t('today.emptyTitle')} description={t('today.emptyBody')} />
     </>
   )
@@ -203,6 +223,7 @@ function MePage() {
             <p className="mt-0.5 text-sm text-muted-foreground">{t('me.privacyBody')}</p>
           </div>
         </Panel>
+        <ConsentPanel />
         <Panel>
           <h2 className="font-display text-base font-extrabold">{t('me.dataTitle')}</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">{t('me.dataBody')}</p>
@@ -223,6 +244,33 @@ function MePage() {
   )
 }
 
+/** What they agreed to, and the one-tap way to take it back (DPDP: as easy as giving it). */
+function ConsentPanel() {
+  const t = useT()
+  const consent = useSession((s) => s.me?.consent)
+  const refresh = useSession((s) => s.refresh)
+  if (!consent) return null
+  async function withdraw() {
+    const ok = await confirmAction({ title: t('consent.withdrawConfirm'), description: t('consent.withdrawBody'), confirmLabel: t('consent.withdraw') })
+    if (!ok) return
+    try {
+      await coachingApi.withdrawConsent()
+      await refresh()
+    } catch (error) {
+      toast.error(coachingErrorMessage(error))
+    }
+  }
+  return (
+    <Panel>
+      <p className="text-sm">{t('consent.given', { photos: consent.photos ? t('common.yes') : t('common.no') })}</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">{t('consent.version', { version: consent.version })}</p>
+      <Button variant="outline" size="sm" className="mt-3" onClick={withdraw}>
+        {t('consent.withdraw')}
+      </Button>
+    </Panel>
+  )
+}
+
 // Made on first open and kept, so switching back and forth is instant.
 let savedRouter: ReturnType<typeof makeRouter> | null = null
 const makeRouter = () =>
@@ -235,6 +283,7 @@ const makeRouter = () =>
       { path: 'log', element: <LogPage /> },
       { path: 'check-in', element: <CheckInPage /> },
       { path: 'me', element: <MePage /> },
+      { path: 'intake', element: <IntakePage /> },
       { path: '*', element: <TodayPage /> },
     ],
   },
@@ -245,6 +294,7 @@ export function ClientApp() {
   return (
     <>
       <RouterProvider router={router} />
+      <ConfirmHost />
       <Toaster />
     </>
   )

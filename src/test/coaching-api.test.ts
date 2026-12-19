@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { handle, type Config } from '../../coaching-worker/src/handler'
-import { memoryCoachingStore, type AuthService, type ClientSummary, type InviteCreated, type MeResponse } from '../../coaching-worker/src/protocol'
+import { memoryCoachingStore, type AuthService, type ClientSummary, type InviteCreated, type MeResponse, type Sealer } from '../../coaching-worker/src/protocol'
+import { aesSealer, newSealKey } from '../../coaching-worker/src/seal'
 
 /**
  * Proves the coaching server's privacy rules. Each "token" stands for a Clerk login;
@@ -30,8 +31,10 @@ const auth: AuthService = {
 let store: ReturnType<typeof memoryCoachingStore>
 let clock: number
 let config: Config
+let sealer: Sealer
 
-beforeEach(() => {
+beforeEach(async () => {
+  sealer = await aesSealer(newSealKey())
   store = memoryCoachingStore()
   clock = Date.UTC(2027, 0, 5)
   config = { allowedOrigins: [APP], ownerIds: [people.coach.id, people.coach2.id], ownerName: 'Coach Rafey', appUrl: APP, now: () => clock }
@@ -42,7 +45,7 @@ async function call(who: Who | null, method: string, path: string, body?: unknow
   if (who) headers.Authorization = `Bearer ${people[who].token}`
   if (origin) headers.Origin = origin
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  const res = await handle(new Request(`https://api.test${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), { store, auth, config })
+  const res = await handle(new Request(`https://api.test${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), { store, auth, sealer, config })
   const text = await res.text()
   return { status: res.status, body: text ? JSON.parse(text) : null }
 }
@@ -78,7 +81,7 @@ describe('who am I', () => {
 
   it('refuses signed-out and forged logins, and other websites', async () => {
     expect((await call(null, 'GET', '/v1/me')).status).toBe(401)
-    const forged = await handle(new Request('https://api.test/v1/me', { headers: { Authorization: 'Bearer forged', Origin: APP } }), { store, auth, config })
+    const forged = await handle(new Request('https://api.test/v1/me', { headers: { Authorization: 'Bearer forged', Origin: APP } }), { store, auth, sealer, config })
     expect(forged.status).toBe(401)
     expect((await call('coach', 'GET', '/v1/me', undefined, 'https://evil.example')).status).toBe(403)
   })
@@ -90,7 +93,7 @@ describe('invites', () => {
     expect(created.link).toMatch(new RegExp(`^${APP}/#/join/[\\w-]{20,}$`))
     const joined = await join('aman', created.link)
     expect(joined.status).toBe(200)
-    expect(joined.body).toMatchObject({ role: 'client', name: 'Aman', coach: { name: 'Coach Rafey' } })
+    expect(joined.body).toMatchObject({ role: 'client', name: 'Aman', coach: { name: 'Coach Rafey' }, consent: null, intakeDone: false })
     expect(((await call('coach', 'GET', '/v1/clients')).body as ClientSummary[]).map((c) => c.name)).toEqual(['Aman'])
   })
 
@@ -192,8 +195,164 @@ describe('request hygiene', () => {
   })
 
   it('answers the browser’s pre-flight for our site only', async () => {
-    const ok = await handle(new Request('https://api.test/v1/me', { method: 'OPTIONS', headers: { Origin: APP } }), { store, auth, config })
+    const ok = await handle(new Request('https://api.test/v1/me', { method: 'OPTIONS', headers: { Origin: APP } }), { store, auth, sealer, config })
     expect(ok.status).toBe(204)
     expect(ok.headers.get('Access-Control-Allow-Origin')).toBe(APP)
+  })
+})
+
+/* ---------- Step 3: client files, consent, intake, notes, payments ---------- */
+
+const CONSENT = { version: '2026-12-v1', lang: 'en', coaching: true, health: true, photos: false, adult: true }
+const INTAKE = { about: { age: 28 }, food: { diet: 'veg' }, screen: { s1: false, s2: false, s3: false, s4: false, s5: false, s6: false, s7: false } }
+
+/** Coach adds an enquiry, invites from the file, the client joins. Returns the file id. */
+async function fileWithClient(who: Who, name: string, email: string) {
+  const file = await call('coach', 'POST', '/v1/files', { name, email, phone: '98765 43210', source: 'Instagram', note: 'DM about fat loss' })
+  expect(file.status).toBe(201)
+  const inv = await call('coach', 'POST', '/v1/invites', { fileId: file.body.id })
+  expect(inv.status).toBe(201)
+  expect((await join(who, (inv.body as InviteCreated).link)).status).toBe(200)
+  return file.body.id as string
+}
+
+describe('pipeline', () => {
+  it('starts a file at Enquiry and records each move', async () => {
+    const created = await call('coach', 'POST', '/v1/files', { name: 'Aman', phone: '98765 43210', source: 'Instagram' })
+    expect(created.body).toMatchObject({ name: 'Aman', stage: 'enquiry', hasAccount: false })
+    const id = created.body.id
+    clock += 1000
+    await call('coach', 'POST', `/v1/files/${id}/stage`, { stage: 'counseling', note: 'Call booked Mon 7pm' })
+    clock += 1000
+    await call('coach', 'POST', `/v1/files/${id}/stage`, { stage: 'payment' })
+    const detail = (await call('coach', 'GET', `/v1/files/${id}`)).body
+    expect(detail.stage).toBe('payment')
+    expect(detail.history.map((h: { to: string }) => h.to)).toEqual(['enquiry', 'counseling', 'payment'])
+    expect(detail.history[1].note).toBe('Call booked Mon 7pm')
+    expect((await call('coach', 'POST', `/v1/files/${id}/stage`, { stage: 'vip' })).status).toBe(400)
+  })
+
+  it('links the joining account to the file the invite came from', async () => {
+    const id = await fileWithClient('aman', 'Aman', 'aman@example.com')
+    expect((await call('coach', 'GET', `/v1/files/${id}`)).body).toMatchObject({ hasAccount: true, consentGiven: false })
+    // Inviting a file that already has an account is refused.
+    expect((await call('coach', 'POST', '/v1/invites', { fileId: id })).status).toBe(409)
+  })
+
+  it('an invite without a file creates one at Counseling', async () => {
+    await invite('coach', 'Bina', 'bina@example.com')
+    const files = (await call('coach', 'GET', '/v1/files')).body as { name: string; stage: string }[]
+    expect(files).toEqual([expect.objectContaining({ name: 'Bina', stage: 'counseling' })])
+  })
+})
+
+describe('consent comes first', () => {
+  it('blocks intake for the client and the coach until consent is on record', async () => {
+    const id = await fileWithClient('aman', 'Aman', 'aman@example.com')
+    expect((await call('aman', 'PUT', '/v1/me/intake', { data: INTAKE })).status).toBe(403)
+    expect((await call('aman', 'GET', '/v1/me/intake')).status).toBe(403)
+    expect((await call('coach', 'GET', `/v1/files/${id}/intake`)).status).toBe(403)
+  })
+
+  it('needs every required tick and the current wording', async () => {
+    await fileWithClient('aman', 'Aman', 'aman@example.com')
+    expect((await call('aman', 'POST', '/v1/me/consent', { ...CONSENT, health: false })).status).toBe(400)
+    expect((await call('aman', 'POST', '/v1/me/consent', { ...CONSENT, adult: false })).status).toBe(400)
+    expect((await call('aman', 'POST', '/v1/me/consent', { ...CONSENT, version: 'old' })).status).toBe(409)
+    expect((await call('aman', 'POST', '/v1/me/consent', CONSENT)).status).toBe(200)
+    expect((await call('aman', 'GET', '/v1/me')).body).toMatchObject({ consent: { version: '2026-12-v1', photos: false }, intakeDone: false })
+  })
+
+  it('withdrawing stops health data and pauses the file', async () => {
+    const id = await fileWithClient('aman', 'Aman', 'aman@example.com')
+    await call('aman', 'POST', '/v1/me/consent', CONSENT)
+    expect((await call('aman', 'PUT', '/v1/me/intake', { data: INTAKE })).status).toBe(200)
+    expect((await call('aman', 'POST', '/v1/me/consent/withdraw')).status).toBe(200)
+    expect((await call('aman', 'PUT', '/v1/me/intake', { data: INTAKE })).status).toBe(403)
+    expect((await call('coach', 'GET', `/v1/files/${id}/intake`)).status).toBe(403)
+    expect((await call('coach', 'GET', `/v1/files/${id}`)).body).toMatchObject({ stage: 'paused', consentGiven: false })
+  })
+})
+
+describe('intake', () => {
+  it('the client fills it, the coach reads it, and a "yes" flags the doctor check', async () => {
+    const id = await fileWithClient('aman', 'Aman', 'aman@example.com')
+    await call('aman', 'POST', '/v1/me/consent', CONSENT)
+    await call('aman', 'PUT', '/v1/me/intake', { data: { ...INTAKE, screen: { ...INTAKE.screen, s2: true } } })
+    const read = await call('coach', 'GET', `/v1/files/${id}/intake`)
+    expect(read.body.data.food.diet).toBe('veg')
+    expect((await call('coach', 'GET', `/v1/files/${id}`)).body).toMatchObject({ doctorFlag: true, intakeDone: true })
+    expect(store.auditLog.some((a) => a.action === 'viewed_intake' && a.subjectId === id)).toBe(true)
+  })
+
+  it('is stored sealed: the database copy alone is unreadable', async () => {
+    const id = await fileWithClient('aman', 'Aman', 'aman@example.com')
+    await call('aman', 'POST', '/v1/me/consent', CONSENT)
+    await call('aman', 'PUT', '/v1/me/intake', { data: { ...INTAKE, medical: { conditions: 'asthma' } } })
+    const raw = store.raw.intakes.get(id)!.sealed
+    expect(raw).toMatch(/^v1:/)
+    expect(raw).not.toContain('asthma')
+    // A server with a different key can't open it either.
+    const other = await aesSealer(newSealKey())
+    await expect(other.open(raw)).rejects.toThrow()
+  })
+
+  it('rejects an oversized intake', async () => {
+    await fileWithClient('aman', 'Aman', 'aman@example.com')
+    await call('aman', 'POST', '/v1/me/consent', CONSENT)
+    expect((await call('aman', 'PUT', '/v1/me/intake', { data: { notes: 'x'.repeat(20000) } })).status).toBe(413)
+  })
+})
+
+describe('notes and payments are the coach’s only', () => {
+  it('stores notes sealed and lists them newest first', async () => {
+    const id = await fileWithClient('aman', 'Aman', 'aman@example.com')
+    await call('coach', 'POST', `/v1/files/${id}/notes`, { text: 'Works night shifts; train mornings' })
+    clock += 1000
+    await call('coach', 'POST', `/v1/files/${id}/notes`, { text: 'Knee niggle, no jumps' })
+    const notes = (await call('coach', 'GET', `/v1/files/${id}/notes`)).body as { text: string }[]
+    expect(notes.map((n) => n.text)).toEqual(['Knee niggle, no jumps', 'Works night shifts; train mornings'])
+    expect(store.raw.notes.every((n) => !n.sealed.includes('Knee'))).toBe(true)
+  })
+
+  it('records payments and keeps "paid until" at the latest period end', async () => {
+    const id = await fileWithClient('aman', 'Aman', 'aman@example.com')
+    const pay = { amount: 10000, paidOn: '2027-01-01', method: 'upi', reference: 'UPI123', periodStart: '2027-01-01', periodEnd: '2027-01-31' }
+    expect((await call('coach', 'POST', `/v1/files/${id}/payments`, pay)).status).toBe(201)
+    await call('coach', 'POST', `/v1/files/${id}/payments`, { ...pay, periodStart: '2027-02-01', periodEnd: '2027-02-28' })
+    expect((await call('coach', 'GET', `/v1/files/${id}`)).body.paidUntil).toBe('2027-02-28')
+    expect((await call('aman', 'GET', '/v1/me')).body.activeUntil).toBe('2027-02-28')
+    expect((await call('coach', 'POST', `/v1/files/${id}/payments`, { ...pay, amount: -5 })).status).toBe(400)
+    expect((await call('coach', 'POST', `/v1/files/${id}/payments`, { ...pay, periodEnd: '2026-12-01' })).status).toBe(400)
+  })
+
+  it('a client can’t reach their own notes, payments, stages or file', async () => {
+    const id = await fileWithClient('aman', 'Aman', 'aman@example.com')
+    for (const path of [`/v1/files/${id}`, `/v1/files/${id}/notes`, `/v1/files/${id}/payments`, `/v1/files/${id}/intake`, '/v1/files']) {
+      expect((await call('aman', 'GET', path)).status, path).toBe(404)
+    }
+    expect((await call('aman', 'POST', `/v1/files/${id}/stage`, { stage: 'active' })).status).toBe(404)
+  })
+})
+
+describe('files never cross between clients or coaches', () => {
+  it('another client and another coach get "not found" for everything', async () => {
+    const amanFile = await fileWithClient('aman', 'Aman', 'aman@example.com')
+    await fileWithClient('bina', 'Bina', 'bina@example.com')
+    await call('aman', 'POST', '/v1/me/consent', CONSENT)
+    await call('aman', 'PUT', '/v1/me/intake', { data: INTAKE })
+    // Bina's own intake routes only ever reach Bina's file.
+    await call('bina', 'POST', '/v1/me/consent', CONSENT)
+    expect((await call('bina', 'GET', '/v1/me/intake')).body.data).toBeNull()
+    for (const path of [`/v1/files/${amanFile}`, `/v1/files/${amanFile}/intake`, `/v1/files/${amanFile}/notes`, `/v1/files/${amanFile}/payments`]) {
+      expect((await call('bina', 'GET', path)).status, `bina ${path}`).toBe(404)
+      expect((await call('coach2', 'GET', path)).status, `coach2 ${path}`).toBe(404)
+    }
+    expect((await call('coach2', 'GET', '/v1/files')).body).toEqual([])
+    expect((await call('coach2', 'POST', `/v1/files/${amanFile}/stage`, { stage: 'ended' })).status).toBe(404)
+  })
+
+  it('a stranger with no file has no /v1/me routes', async () => {
+    expect((await call('stranger', 'POST', '/v1/me/consent', CONSENT)).status).toBe(403)
   })
 })

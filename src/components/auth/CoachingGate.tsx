@@ -1,6 +1,7 @@
 import { SignIn, SignUp, useClerk } from '@clerk/react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { BRAND } from '@/brand'
+import { ConsentScreen } from '@/client/Consent'
 import { Button } from '@/components/ui/button'
 import { clearJoinCode, coachingApi, coachingErrorMessage, pendingJoinCode, useSession } from '@/lib/coaching-api'
 import { useMode } from '@/lib/mode'
@@ -73,6 +74,8 @@ export function CoachingGate({ screen, children }: { screen: (node: ReactNode) =
         </Button>
       </Card>,
     )
+  // Clients agree to the consent notice before anything else opens.
+  if (me.role === 'client' && !me.consent) return <ConsentScreen />
   return <>{children}</>
 }
 

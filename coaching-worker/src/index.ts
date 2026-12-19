@@ -1,6 +1,7 @@
 import { createClerkClient, verifyToken } from '@clerk/backend'
 import { handle } from './handler'
-import type { AuditRow, AuthService, CoachingStore, InviteRow, UserRow } from './protocol'
+import type { AuditRow, AuthService, CoachingStore, ConsentRow, FileRow, InviteRow, NoteRow, PaymentRow, Sealer, StageEventRow, UserRow } from './protocol'
+import { aesSealer } from './seal'
 
 interface Env {
   DB: D1Database
@@ -14,6 +15,8 @@ interface Env {
   CLERK_SECRET_KEY: string
   /** Optional: Clerk's PEM public key, for checking tokens without a network call. */
   CLERK_JWT_KEY?: string
+  /** 32-byte base64 key that seals intake answers and notes: a Worker secret. */
+  SEAL_KEY: string
 }
 
 const list = (v: string) =>
@@ -66,6 +69,7 @@ interface InviteDb {
   used_at: number | null
   used_by: string | null
   revoked_at: number | null
+  file_id: string | null
 }
 
 const user = (r: UserDb): UserRow => ({ id: r.id, role: r.role, coachId: r.coach_id, name: r.name, email: r.email, status: r.status, createdAt: r.created_at })
@@ -80,6 +84,7 @@ const invite = (r: InviteDb): InviteRow => ({
   usedAt: r.used_at,
   usedBy: r.used_by,
   revokedAt: r.revoked_at,
+  fileId: r.file_id ?? null,
 })
 
 function d1Store(db: D1Database): CoachingStore {
@@ -100,8 +105,8 @@ function d1Store(db: D1Database): CoachingStore {
     },
     async createInvite(i) {
       await db
-        .prepare('INSERT INTO invites (id, token_hash, coach_id, email, name, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        .bind(i.id, i.tokenHash, i.coachId, i.email, i.name, i.createdAt, i.expiresAt)
+        .prepare('INSERT INTO invites (id, token_hash, coach_id, email, name, created_at, expires_at, file_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(i.id, i.tokenHash, i.coachId, i.email, i.name, i.createdAt, i.expiresAt, i.fileId)
         .run()
     },
     async getInvite(id) {
@@ -130,15 +135,166 @@ function d1Store(db: D1Database): CoachingStore {
         .bind(row.at, row.actorId, row.action, row.subjectId, row.detail)
         .run()
     },
+
+    /* ----- Client files ----- */
+    async createFile(f) {
+      await db
+        .prepare(
+          'INSERT INTO client_files (id, coach_id, user_id, name, email, phone, source, stage, stage_since, doctor_flag, paid_until, created_at, ended_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        )
+        .bind(f.id, f.coachId, f.userId, f.name, f.email, f.phone, f.source, f.stage, f.stageSince, f.doctorFlag ? 1 : 0, f.paidUntil, f.createdAt, f.endedAt)
+        .run()
+    },
+    async getFile(id) {
+      const r = await db.prepare('SELECT * FROM client_files WHERE id = ?').bind(id).first<FileDb>()
+      return r ? file(r) : null
+    },
+    async fileForUser(userId) {
+      const r = await db.prepare('SELECT * FROM client_files WHERE user_id = ?').bind(userId).first<FileDb>()
+      return r ? file(r) : null
+    },
+    async listFiles(coachId) {
+      const { results } = await db.prepare('SELECT * FROM client_files WHERE coach_id = ? ORDER BY stage_since DESC').bind(coachId).all<FileDb>()
+      return results.map(file)
+    },
+    async updateFile(id, patch) {
+      const columns: Record<string, string> = {
+        userId: 'user_id',
+        name: 'name',
+        email: 'email',
+        phone: 'phone',
+        source: 'source',
+        stage: 'stage',
+        stageSince: 'stage_since',
+        doctorFlag: 'doctor_flag',
+        paidUntil: 'paid_until',
+        endedAt: 'ended_at',
+      }
+      const entries = Object.entries(patch).filter(([k, v]) => columns[k] && v !== undefined)
+      if (!entries.length) return
+      const sets = entries.map(([k]) => `${columns[k]} = ?`).join(', ')
+      const values = entries.map(([k, v]) => (k === 'doctorFlag' ? (v ? 1 : 0) : v))
+      await db.prepare(`UPDATE client_files SET ${sets} WHERE id = ?`).bind(...values, id).run()
+    },
+    async addStageEvent(e: StageEventRow) {
+      await db
+        .prepare('INSERT INTO stage_events (file_id, from_stage, to_stage, at, note, actor_id) VALUES (?, ?, ?, ?, ?, ?)')
+        .bind(e.fileId, e.from, e.to, e.at, e.note, e.actorId)
+        .run()
+    },
+    async listStageEvents(fileId) {
+      const { results } = await db.prepare('SELECT * FROM stage_events WHERE file_id = ? ORDER BY at, id').bind(fileId).all<{ file_id: string; from_stage: string | null; to_stage: string; at: number; note: string; actor_id: string }>()
+      return results.map((r) => ({ fileId: r.file_id, from: r.from_stage as StageEventRow['from'], to: r.to_stage as StageEventRow['to'], at: r.at, note: r.note, actorId: r.actor_id }))
+    },
+    async addConsent(c: ConsentRow) {
+      await db
+        .prepare('INSERT INTO consents (file_id, user_id, version, lang, coaching, health, photos, adult, at, withdrawn_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(c.fileId, c.userId, c.version, c.lang, +c.coaching, +c.health, +c.photos, +c.adult, c.at, c.withdrawnAt)
+        .run()
+    },
+    async latestConsent(fileId) {
+      const r = await db.prepare('SELECT * FROM consents WHERE file_id = ? ORDER BY at DESC, id DESC LIMIT 1').bind(fileId).first<Record<string, number | string | null>>()
+      if (!r) return null
+      return {
+        fileId: r.file_id as string,
+        userId: r.user_id as string,
+        version: r.version as string,
+        lang: r.lang as string,
+        coaching: Boolean(r.coaching),
+        health: Boolean(r.health),
+        photos: Boolean(r.photos),
+        adult: Boolean(r.adult),
+        at: r.at as number,
+        withdrawnAt: (r.withdrawn_at as number | null) ?? null,
+      }
+    },
+    async withdrawConsent(fileId, at) {
+      await db.prepare('UPDATE consents SET withdrawn_at = ? WHERE file_id = ? AND withdrawn_at IS NULL').bind(at, fileId).run()
+    },
+    async getIntake(fileId) {
+      const r = await db.prepare('SELECT sealed, updated_at FROM intake WHERE file_id = ?').bind(fileId).first<{ sealed: string; updated_at: number }>()
+      return r ? { sealed: r.sealed, updatedAt: r.updated_at } : null
+    },
+    async putIntake(fileId, sealed, at, by) {
+      await db
+        .prepare('INSERT INTO intake (file_id, sealed, updated_at, updated_by) VALUES (?, ?, ?, ?) ON CONFLICT (file_id) DO UPDATE SET sealed = excluded.sealed, updated_at = excluded.updated_at, updated_by = excluded.updated_by')
+        .bind(fileId, sealed, at, by)
+        .run()
+    },
+    async addNote(n: NoteRow) {
+      await db.prepare('INSERT INTO notes (id, file_id, sealed, at, author_id) VALUES (?, ?, ?, ?, ?)').bind(n.id, n.fileId, n.sealed, n.at, n.authorId).run()
+    },
+    async listNotes(fileId) {
+      const { results } = await db.prepare('SELECT * FROM notes WHERE file_id = ? ORDER BY at DESC').bind(fileId).all<{ id: string; file_id: string; sealed: string; at: number; author_id: string }>()
+      return results.map((r) => ({ id: r.id, fileId: r.file_id, sealed: r.sealed, at: r.at, authorId: r.author_id }))
+    },
+    async addPayment(p: PaymentRow) {
+      await db
+        .prepare('INSERT INTO payments (id, file_id, amount, paid_on, method, reference, period_start, period_end, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(p.id, p.fileId, p.amount, p.paidOn, p.method, p.reference, p.periodStart, p.periodEnd, p.note, p.createdAt)
+        .run()
+    },
+    async listPayments(fileId) {
+      const { results } = await db.prepare('SELECT * FROM payments WHERE file_id = ? ORDER BY period_end DESC').bind(fileId).all<Record<string, string | number>>()
+      return results.map((r) => ({
+        id: r.id as string,
+        fileId: r.file_id as string,
+        amount: r.amount as number,
+        paidOn: r.paid_on as string,
+        method: r.method as PaymentRow['method'],
+        reference: r.reference as string,
+        periodStart: r.period_start as string,
+        periodEnd: r.period_end as string,
+        note: r.note as string,
+        createdAt: r.created_at as number,
+      }))
+    },
   }
 }
 
+interface FileDb {
+  id: string
+  coach_id: string
+  user_id: string | null
+  name: string
+  email: string
+  phone: string
+  source: string
+  stage: FileRow['stage']
+  stage_since: number
+  doctor_flag: number
+  paid_until: string | null
+  created_at: number
+  ended_at: number | null
+}
+
+const file = (r: FileDb): FileRow => ({
+  id: r.id,
+  coachId: r.coach_id,
+  userId: r.user_id,
+  name: r.name,
+  email: r.email,
+  phone: r.phone,
+  source: r.source,
+  stage: r.stage,
+  stageSince: r.stage_since,
+  doctorFlag: Boolean(r.doctor_flag),
+  paidUntil: r.paid_until,
+  createdAt: r.created_at,
+  endedAt: r.ended_at,
+})
+
+// Made once per Worker instance, then reused.
+let sealerPromise: Promise<Sealer> | null = null
+
 export default {
-  fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env): Promise<Response> {
     const allowedOrigins = list(env.ALLOWED_ORIGINS)
+    sealerPromise ??= aesSealer(env.SEAL_KEY)
     return handle(request, {
       store: d1Store(env.DB),
       auth: clerkAuth(env, allowedOrigins),
+      sealer: await sealerPromise,
       config: { allowedOrigins, ownerIds: list(env.OWNER_IDS), ownerName: env.OWNER_NAME, appUrl: env.APP_URL.replace(/\/$/, '') },
     })
   },

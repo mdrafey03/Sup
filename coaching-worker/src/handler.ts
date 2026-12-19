@@ -1,3 +1,5 @@
+import { CONSENT_VERSION, consentOk, createFile, fileForCoach, handleFiles } from './files'
+import { HttpError, base64url, json, notFound, readJson, sha256Hex, str } from './http'
 import type {
   AuthService,
   ClientSummary,
@@ -6,6 +8,7 @@ import type {
   InviteRow,
   InviteSummary,
   MeResponse,
+  Sealer,
   UserRow,
 } from './protocol'
 
@@ -29,6 +32,8 @@ export interface Config {
   appUrl: string
   /** How long an invite link stays valid. */
   inviteTtlMs?: number
+  /** The consent wording clients must have agreed to. */
+  consentVersion?: string
   now?: () => number
   randomBytes?: (n: number) => Uint8Array
 }
@@ -36,74 +41,30 @@ export interface Config {
 export interface Deps {
   store: CoachingStore
   auth: AuthService
+  sealer: Sealer
   config: Config
 }
 
-const MAX_BODY = 4096
 const DAY = 24 * 60 * 60 * 1000
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-class HttpError extends Error {
-  readonly status: number
-  readonly code: string
-  constructor(status: number, code: string) {
-    super(code)
-    this.status = status
-    this.code = code
-  }
-}
-
-const notFound = () => new HttpError(404, 'not_found')
 
 function cors(origin: string | null, config: Config): Record<string, string> {
   if (!origin || !config.allowedOrigins.includes(origin)) return {}
   return {
     'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',
     'Access-Control-Max-Age': '600',
     Vary: 'Origin',
   }
 }
 
-function json(body: unknown, status: number, headers: Record<string, string>) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers },
-  })
-}
-
-async function sha256Hex(text: string) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
-}
-
-const base64url = (bytes: Uint8Array) =>
-  btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '')
-
-async function readJson(request: Request): Promise<Record<string, unknown>> {
-  const text = await request.text()
-  if (text.length > MAX_BODY) throw new HttpError(413, 'too_large')
-  try {
-    const value: unknown = JSON.parse(text || '{}')
-    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error()
-    return value as Record<string, unknown>
-  } catch {
-    throw new HttpError(400, 'bad_request')
-  }
-}
-
-const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
-
 const toClient = (u: UserRow): ClientSummary => ({ id: u.id, name: u.name, email: u.email, status: u.status, joinedAt: u.createdAt })
 const toInvite = (i: InviteRow): InviteSummary => ({ id: i.id, email: i.email, name: i.name, createdAt: i.createdAt, expiresAt: i.expiresAt })
 
 /**
- * The gatekeeper: the only way to reach a client's data. Returns the client if the actor
- * is that client, or that client's own coach. Everyone else gets "not found".
+ * The gatekeeper: the only way to reach a client's account. Returns the client if the
+ * actor is that client, or that client's own coach. Everyone else gets "not found".
  */
 export async function clientFor(store: CoachingStore, actor: UserRow, clientId: string): Promise<UserRow> {
   const client = await store.getUser(clientId)
@@ -113,7 +74,7 @@ export async function clientFor(store: CoachingStore, actor: UserRow, clientId: 
   throw notFound()
 }
 
-export async function handle(request: Request, { store, auth, config }: Deps): Promise<Response> {
+export async function handle(request: Request, { store, auth, sealer, config }: Deps): Promise<Response> {
   const origin = request.headers.get('Origin')
   const headers = cors(origin, config)
   // A browser on any other website is turned away before anything else happens.
@@ -122,6 +83,7 @@ export async function handle(request: Request, { store, auth, config }: Deps): P
 
   const now = config.now ?? Date.now
   const random = config.randomBytes ?? ((n: number) => crypto.getRandomValues(new Uint8Array(n)))
+  const consentVersion = config.consentVersion ?? CONSENT_VERSION
 
   try {
     const url = new URL(request.url)
@@ -142,11 +104,26 @@ export async function handle(request: Request, { store, auth, config }: Deps): P
       await store.createUser(me)
     }
 
+    /** What the app needs to know about the signed-in person. */
+    const describe = async (user: UserRow): Promise<MeResponse> => {
+      const coach = user.coachId ? await store.getUser(user.coachId) : null
+      const base: MeResponse = { role: user.role, name: user.name, email: user.email, coach: coach ? { name: coach.name } : null }
+      if (user.role !== 'client') return base
+      const file = await store.fileForUser(user.id)
+      if (!file) return { ...base, consent: null, intakeDone: false, activeUntil: null }
+      const consent = await store.latestConsent(file.id)
+      return {
+        ...base,
+        consent: (await consentOk(store, file, consentVersion)) && consent ? { version: consent.version, photos: consent.photos } : null,
+        intakeDone: (await store.getIntake(file.id)) !== null,
+        activeUntil: file.paidUntil,
+      }
+    }
+
     /* ----- Who am I ----- */
     if (path === '/v1/me' && request.method === 'GET') {
       if (!me) return json({ role: null, name: null, email: null, coach: null } satisfies MeResponse, 200, headers)
-      const coach = me.coachId ? await store.getUser(me.coachId) : null
-      return json({ role: me.role, name: me.name, email: me.email, coach: coach ? { name: coach.name } : null } satisfies MeResponse, 200, headers)
+      return json(await describe(me), 200, headers)
     }
 
     /* ----- Joining with an invite link ----- */
@@ -171,14 +148,22 @@ export async function handle(request: Request, { store, auth, config }: Deps): P
         createdAt: now(),
       }
       await store.createUser(client)
+      // The new account joins the client file the invite was sent from.
+      if (invite.fileId) {
+        const file = await store.getFile(invite.fileId)
+        if (file && file.coachId === invite.coachId && file.userId === null) await store.updateFile(file.id, { userId: client.id })
+      }
       await store.audit({ at: now(), actorId: client.id, action: 'joined', subjectId: client.id, detail: invite.id })
-      const coach = await store.getUser(invite.coachId)
-      return json({ role: 'client', name: client.name, email: client.email, coach: coach ? { name: coach.name } : null } satisfies MeResponse, 200, headers)
+      return json(await describe(client), 200, headers)
     }
 
     // Everything below is for people with access only.
     if (!me) throw new HttpError(403, 'no_access')
     if (me.role === 'client' && me.status === 'ended') throw new HttpError(403, 'no_access')
+
+    /* ----- Client files, pipeline, consent, intake, notes, payments ----- */
+    const fileResponse = await handleFiles(request, path, me, { store, sealer, now, random, consentVersion, headers })
+    if (fileResponse) return fileResponse
 
     /* ----- One client's profile: the client themselves, or their coach ----- */
     const one = path.match(/^\/v1\/clients\/([\w-]{1,100})$/)
@@ -203,9 +188,19 @@ export async function handle(request: Request, { store, auth, config }: Deps): P
 
     if (path === '/v1/invites' && request.method === 'POST') {
       const body = await readJson(request)
-      const email = str(body.email, 200).toLowerCase()
-      const name = str(body.name, 80)
+      const fileId = str(body.fileId, 40)
+      let email = str(body.email, 200).toLowerCase()
+      let name = str(body.name, 80)
+      let file = fileId ? await fileForCoach(store, me, fileId) : null
+      if (file) {
+        email ||= file.email
+        name ||= file.name
+        if (file.userId) throw new HttpError(409, 'already_member')
+      }
       if (!EMAIL.test(email) || !name) throw new HttpError(400, 'bad_request')
+      // An invite without a file starts one, at the counseling stage.
+      file ??= await createFile(store, me, { name, email, phone: '', source: '', note: 'Invited' }, 'counseling', now(), base64url(random(9)))
+      if (file.email !== email) await store.updateFile(file.id, { email })
       const code = base64url(random(16))
       const invite: InviteRow = {
         id: base64url(random(9)),
@@ -218,9 +213,10 @@ export async function handle(request: Request, { store, auth, config }: Deps): P
         usedAt: null,
         usedBy: null,
         revokedAt: null,
+        fileId: file.id,
       }
       await store.createInvite(invite)
-      await store.audit({ at: now(), actorId: me.id, action: 'invited', subjectId: null, detail: invite.id })
+      await store.audit({ at: now(), actorId: me.id, action: 'invited', subjectId: file.id, detail: invite.id })
       return json({ ...toInvite(invite), link: `${config.appUrl}/#/join/${code}` } satisfies InviteCreated, 201, headers)
     }
 

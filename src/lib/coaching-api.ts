@@ -1,5 +1,7 @@
 import { create } from 'zustand'
-import type { ClientSummary, InviteCreated, InviteSummary, MeResponse } from '../../coaching-worker/src/protocol'
+import type { ClientSummary, FileDetail, FileSummary, InviteCreated, InviteSummary, MeResponse, NoteView, PaymentView, Stage } from '../../coaching-worker/src/protocol'
+export { CONSENT_VERSION } from '../../coaching-worker/src/files'
+export { STAGES } from '../../coaching-worker/src/protocol'
 
 /**
  * Talks to the coaching server. Only used when the app is built with VITE_COACHING=1;
@@ -10,7 +12,10 @@ import type { ClientSummary, InviteCreated, InviteSummary, MeResponse } from '..
 export const COACHING = import.meta.env.VITE_COACHING === '1'
 const BASE = (import.meta.env.VITE_COACHING_API ?? '').replace(/\/$/, '')
 
-export type { ClientSummary, InviteCreated, InviteSummary, MeResponse }
+export type { ClientSummary, FileDetail, FileSummary, InviteCreated, InviteSummary, MeResponse, NoteView, PaymentView, Stage }
+
+/** The intake answers: sections of free text and choices, plus the 7 yes/no health questions. */
+export type IntakeData = Record<string, Record<string, string | number | boolean | undefined>>
 
 export class CoachingApiError extends Error {
   readonly status: number
@@ -58,6 +63,24 @@ export const coachingApi = {
   invites: () => request<InviteSummary[]>('GET', '/v1/invites'),
   invite: (name: string, email: string) => request<InviteCreated>('POST', '/v1/invites', { name, email }),
   revokeInvite: (id: string) => request<null>('DELETE', `/v1/invites/${encodeURIComponent(id)}`),
+
+  /* Client: their own file */
+  consent: (body: { version: string; lang: string; coaching: boolean; health: boolean; photos: boolean; adult: boolean }) => request<{ ok: true }>('POST', '/v1/me/consent', body),
+  withdrawConsent: () => request<{ ok: true }>('POST', '/v1/me/consent/withdraw'),
+  myIntake: () => request<{ data: IntakeData | null; updatedAt: number | null }>('GET', '/v1/me/intake'),
+  saveMyIntake: (data: IntakeData) => request<{ ok: true }>('PUT', '/v1/me/intake', { data }),
+
+  /* Coach: client files */
+  files: () => request<FileSummary[]>('GET', '/v1/files'),
+  addFile: (body: { name: string; email?: string; phone?: string; source?: string; note?: string }) => request<FileSummary>('POST', '/v1/files', body),
+  file: (id: string) => request<FileDetail>('GET', `/v1/files/${encodeURIComponent(id)}`),
+  moveStage: (id: string, stage: Stage, note: string) => request<FileSummary>('POST', `/v1/files/${encodeURIComponent(id)}/stage`, { stage, note }),
+  inviteFile: (fileId: string) => request<InviteCreated>('POST', '/v1/invites', { fileId }),
+  fileIntake: (id: string) => request<{ data: IntakeData | null; updatedAt: number | null }>('GET', `/v1/files/${encodeURIComponent(id)}/intake`),
+  notes: (id: string) => request<NoteView[]>('GET', `/v1/files/${encodeURIComponent(id)}/notes`),
+  addNote: (id: string, text: string) => request<NoteView>('POST', `/v1/files/${encodeURIComponent(id)}/notes`, { text }),
+  payments: (id: string) => request<PaymentView[]>('GET', `/v1/files/${encodeURIComponent(id)}/payments`),
+  addPayment: (id: string, body: Omit<PaymentView, 'id' | 'createdAt'>) => request<PaymentView>('POST', `/v1/files/${encodeURIComponent(id)}/payments`, body),
 }
 
 /** Plain-language messages for the server's answers. */
@@ -70,6 +93,9 @@ export function coachingErrorMessage(error: unknown) {
       invite_invalid: 'This invite link is no longer valid. Ask your coach for a new one.',
       invite_email_mismatch: 'This invite was sent to a different email. Sign in with the email your coach invited.',
       already_member: 'You’re already linked to a coach.',
+      consent_required: 'Please give consent first.',
+      consent_outdated: 'The consent wording has changed. Please read and agree again.',
+      too_large: 'That’s too much text. Please shorten it.',
       no_access: 'This account doesn’t have access yet.',
       bad_request: 'Please check the details and try again.',
     }[code] ?? 'Something went wrong. Please try again.'
@@ -110,7 +136,8 @@ export const clearJoinCode = () => {
 }
 
 /** The signed-in person, as the coaching server sees them. */
-export const useSession = create<{ me: MeResponse | null; setMe: (me: MeResponse) => void }>((set) => ({
+export const useSession = create<{ me: MeResponse | null; setMe: (me: MeResponse) => void; refresh: () => Promise<void> }>((set) => ({
   me: null,
   setMe: (me) => set({ me }),
+  refresh: async () => set({ me: await coachingApi.me() }),
 }))
