@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The coaching server. Separate from fittrack-sync (the owner's personal sync), so
+  // nothing here can touch personal data. NOT deployed: creating the remote database
+  // and deploying need the owner's OK. Local runs use a local copy of the database.
+  "name": "fittrack-coaching",
+  "account_id": "fa97e9e409d70f17d03e72323d957355",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "coaching",
+      // Filled in when the remote database is created (with the owner's OK).
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "ALLOWED_ORIGINS": "http://localhost:5200,http://127.0.0.1:5200",
+    // Set to the owner's Clerk user ID when testing; see docs/coaching-step2-plan.md.
+    "OWNER_IDS": "",
+    "OWNER_NAME": "Coach Rafey",
+    "APP_URL": "http://localhost:5200"
+  }
+  // Secrets (never in this file): CLERK_SECRET_KEY, typed in by the owner with
+  // `wrangler secret put` (remote) or into a git-ignored .dev.vars (local).
+}

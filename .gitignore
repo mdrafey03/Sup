@@ -25,3 +25,7 @@ dist-ssr
 
 # Local tooling
 .claude/
+
+# Local secrets for wrangler dev
+.dev.vars*
+.wrangler

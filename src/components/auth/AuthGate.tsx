@@ -3,8 +3,13 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Ambient } from '@/components/brand/Ambient'
 import { LogoMark, Wordmark } from '@/components/brand/Logo'
 import { Button } from '@/components/ui/button'
+import { COACHING, captureJoinCode, pendingJoinCode } from '@/lib/coaching-api'
+import { CoachingGate, JoinSignUp } from './CoachingGate'
 
 const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY
+
+// Coaching builds: keep an invite link's code before sign-up changes the address.
+if (COACHING) captureJoinCode()
 
 /** Clerk's sign-in card, dressed in the hub's own colours and fonts. */
 const appearance = {
@@ -121,7 +126,11 @@ function OwnerOnly({ children }: { children: ReactNode }) {
 function Gate({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn } = useAuth()
 
-  if (isSignedIn) return <OwnerOnly>{children}</OwnerOnly>
+  if (isSignedIn) {
+    // Coaching builds ask the coaching server who this is; the live build stays owner-only.
+    if (COACHING) return <CoachingGate screen={(node) => <Screen>{node}</Screen>}>{children}</CoachingGate>
+    return <OwnerOnly>{children}</OwnerOnly>
+  }
 
   return (
     <Screen>
@@ -133,8 +142,12 @@ function Gate({ children }: { children: ReactNode }) {
         />
       </ClerkFailed>
       {isLoaded ? (
-        // Hash routing keeps every sign-in step on this one static page (GitHub Pages).
-        <SignIn routing="hash" forceRedirectUrl={window.location.pathname} />
+        COACHING && pendingJoinCode() ? (
+          <JoinSignUp />
+        ) : (
+          // Hash routing keeps every sign-in step on this one static page (GitHub Pages).
+          <SignIn routing="hash" forceRedirectUrl={window.location.pathname} />
+        )
       ) : (
         <Message title="Checking sign-in" body="One moment." />
       )}
@@ -147,7 +160,7 @@ function Gate({ children }: { children: ReactNode }) {
  * (git-ignored) skips sign-in. `import.meta.env.DEV` is false in every published build,
  * so this branch is removed from the live site entirely.
  */
-const DEV_BYPASS = import.meta.env.DEV && import.meta.env.VITE_AUTH_BYPASS === '1'
+const DEV_BYPASS = import.meta.env.DEV && import.meta.env.VITE_AUTH_BYPASS === '1' && !COACHING
 
 /** Nothing in the hub renders until the owner has signed in with Clerk. */
 export function AuthGate({ children }: { children: ReactNode }) {

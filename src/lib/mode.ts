@@ -34,10 +34,13 @@ interface ModeStore {
   role: AppRole
   view: OwnerView
   setView: (view: OwnerView) => void
+  /** Set from the coaching server's answer after sign-in (coaching builds only). */
+  setRole: (role: AppRole) => void
 }
 
 export const useMode = create<ModeStore>((set) => ({
   role: initialRole(),
+  setRole: (role) => set({ role }),
   view: read(VIEW_KEY) === 'coach' ? 'coach' : 'personal',
   setView: (view) => {
     try {

@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
 import { useLang, useT, type Lang } from '@/i18n'
 import type { StringKey } from '@/i18n/strings'
+import { useSession } from '@/lib/coaching-api'
 import { cn } from '@/lib/utils'
 
 /**
@@ -187,6 +188,7 @@ function MePage() {
   const t = useT()
   const { signOut } = useClerk()
   const { user } = useUser()
+  const coach = useSession((s) => s.me?.coach?.name)
   return (
     <>
       <Title>{t('me.title')}</Title>
@@ -212,7 +214,7 @@ function MePage() {
           {t('me.signOut')}
         </Button>
         <p className="text-center text-xs text-muted-foreground">
-          {BRAND.appName} · {BRAND.coachName}
+          {BRAND.appName} · {coach ?? BRAND.coachName}
         </p>
       </div>
     </>

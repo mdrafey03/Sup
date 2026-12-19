@@ -11,4 +11,8 @@ interface ImportMetaEnv {
   readonly VITE_CLERK_PUBLISHABLE_KEY?: string
   /** "1" skips sign-in, in local development only. */
   readonly VITE_AUTH_BYPASS?: string
+  /** "1" builds the coaching version: roles from the coaching server, client sign-up by invite. */
+  readonly VITE_COACHING?: string
+  /** The coaching server, e.g. http://127.0.0.1:8788 locally. */
+  readonly VITE_COACHING_API?: string
 }

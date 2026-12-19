@@ -12,7 +12,9 @@ import { EmptyState, PageHeader, Panel, StatTile } from '@/components/shared/pag
 import { ConfirmHost } from '@/components/shared/confirm'
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
+import { COACHING } from '@/lib/coaching-api'
 import { cn } from '@/lib/utils'
+import { LiveClients } from './LiveClients'
 
 /**
  * The coaching side, for the owner only. Step 1 is the frame: pages, navigation and
@@ -147,6 +149,13 @@ function Coming({ step, items }: { step: number; items: string[] }) {
 }
 
 function ClientsPage() {
+  if (COACHING)
+    return (
+      <>
+        <PageHeader eyebrow="Coach" title="Clients" description="Invite clients and see who has joined. Each client sees only their own data." />
+        <LiveClients />
+      </>
+    )
   return (
     <>
       <PageHeader
