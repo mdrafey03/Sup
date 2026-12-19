@@ -71,6 +71,119 @@ export interface CoachingStore {
   listNotes(fileId: string): Promise<NoteRow[]>
   addPayment(payment: PaymentRow): Promise<void>
   listPayments(fileId: string): Promise<PaymentRow[]>
+
+  /* Plans (step 4) */
+  getDraft(fileId: string, kind: PlanKind): Promise<{ data: string; updatedAt: number } | null>
+  putDraft(fileId: string, kind: PlanKind, data: string, at: number): Promise<void>
+  listVersions(fileId: string, kind: PlanKind): Promise<PlanVersionRow[]>
+  /** Adds the next version; fails if that number already exists. */
+  addVersion(row: PlanVersionRow): Promise<void>
+  listTemplates(coachId: string, kind: PlanKind): Promise<TemplateRow[]>
+  getTemplate(id: string): Promise<TemplateRow | null>
+  addTemplate(row: TemplateRow): Promise<void>
+  deleteTemplate(id: string): Promise<void>
+}
+
+/* ---------- Plans (step 4) ---------- */
+
+export const PLAN_KINDS = ['training', 'nutrition'] as const
+export type PlanKind = (typeof PLAN_KINDS)[number]
+
+export interface PlanVersionRow {
+  fileId: string
+  kind: PlanKind
+  version: number
+  /** JSON of TrainingPlan or NutritionPlan. */
+  data: string
+  note: string
+  publishedAt: number
+  authorId: string
+}
+
+export interface TemplateRow {
+  id: string
+  coachId: string
+  kind: PlanKind
+  name: string
+  data: string
+  createdAt: number
+}
+
+export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
+export type Weekday = (typeof WEEKDAYS)[number]
+
+export interface PlanExercise {
+  id: string
+  name: string
+  sets: string
+  reps: string
+  rest: string
+  effort: string
+  note: string
+  video: string
+}
+
+export interface TrainingDay {
+  name: string
+  rest: boolean
+  warmup: string
+  exercises: PlanExercise[]
+  cardio: string
+}
+
+export interface TrainingPlan {
+  startDate: string
+  weeks: string
+  progression: string
+  note: string
+  days: Record<Weekday, TrainingDay>
+}
+
+export interface NutritionTargetsPlan {
+  kcal: string
+  protein: string
+  carbs: string
+  fat: string
+  fiber: string
+  water: string
+  steps: string
+}
+
+export interface MealOption {
+  id: string
+  text: string
+  kcal: string
+  protein: string
+}
+
+export interface PlanMeal {
+  id: string
+  name: string
+  options: MealOption[]
+}
+
+export interface NutritionPlan {
+  targets: NutritionTargetsPlan
+  /** How the targets were worked out, shown to the client. */
+  basis: string
+  meals: PlanMeal[]
+  supplements: { id: string; name: string; amount: string; when: string }[]
+  guidelines: string
+  note: string
+}
+
+export interface PublishedPlan {
+  version: number
+  note: string
+  publishedAt: number
+  data: unknown
+}
+
+export interface MyPlans {
+  training: PublishedPlan | null
+  nutrition: PublishedPlan | null
+  /** Every published change, newest first, for "what changed". */
+  history: { kind: PlanKind; version: number; note: string; publishedAt: number }[]
 }
 
 /* ---------- Client files (step 3) ---------- */
@@ -239,6 +352,9 @@ export function memoryCoachingStore(): CoachingStore & { auditLog: AuditRow[]; r
   const intakes = new Map<string, { sealed: string; updatedAt: number }>()
   const notes: NoteRow[] = []
   const payments: PaymentRow[] = []
+  const drafts = new Map<string, { data: string; updatedAt: number }>()
+  const versions: PlanVersionRow[] = []
+  const templates = new Map<string, TemplateRow>()
   const copy = <T>(v: T | undefined) => (v ? { ...v } : null)
   return {
     auditLog,
@@ -330,6 +446,31 @@ export function memoryCoachingStore(): CoachingStore & { auditLog: AuditRow[]; r
     },
     async listPayments(fileId) {
       return payments.filter((p) => p.fileId === fileId).map((p) => ({ ...p }))
+    },
+    async getDraft(fileId, kind) {
+      return copy(drafts.get(`${fileId}:${kind}`))
+    },
+    async putDraft(fileId, kind, data, at) {
+      drafts.set(`${fileId}:${kind}`, { data, updatedAt: at })
+    },
+    async listVersions(fileId, kind) {
+      return versions.filter((v) => v.fileId === fileId && v.kind === kind).map((v) => ({ ...v }))
+    },
+    async addVersion(row) {
+      if (versions.some((v) => v.fileId === row.fileId && v.kind === row.kind && v.version === row.version)) throw new Error('version exists')
+      versions.push({ ...row })
+    },
+    async listTemplates(coachId, kind) {
+      return [...templates.values()].filter((t) => t.coachId === coachId && t.kind === kind).map((t) => ({ ...t }))
+    },
+    async getTemplate(id) {
+      return copy(templates.get(id))
+    },
+    async addTemplate(row) {
+      templates.set(row.id, { ...row })
+    },
+    async deleteTemplate(id) {
+      templates.delete(id)
     },
   }
 }

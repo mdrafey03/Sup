@@ -1,7 +1,7 @@
 import { create } from 'zustand'
-import type { ClientSummary, FileDetail, FileSummary, InviteCreated, InviteSummary, MeResponse, NoteView, PaymentView, Stage } from '../../coaching-worker/src/protocol'
+import type { ClientSummary, FileDetail, FileSummary, InviteCreated, InviteSummary, MeResponse, MyPlans, NoteView, NutritionPlan, PaymentView, PlanKind, PublishedPlan, Stage, TrainingPlan } from '../../coaching-worker/src/protocol'
 export { CONSENT_VERSION } from '../../coaching-worker/src/files'
-export { STAGES } from '../../coaching-worker/src/protocol'
+export { STAGES, WEEKDAYS } from '../../coaching-worker/src/protocol'
 
 /**
  * Talks to the coaching server. Only used when the app is built with VITE_COACHING=1;
@@ -12,7 +12,15 @@ export { STAGES } from '../../coaching-worker/src/protocol'
 export const COACHING = import.meta.env.VITE_COACHING === '1'
 const BASE = (import.meta.env.VITE_COACHING_API ?? '').replace(/\/$/, '')
 
-export type { ClientSummary, FileDetail, FileSummary, InviteCreated, InviteSummary, MeResponse, NoteView, PaymentView, Stage }
+export type { ClientSummary, FileDetail, FileSummary, InviteCreated, InviteSummary, MeResponse, MyPlans, NoteView, NutritionPlan, PaymentView, PlanKind, PublishedPlan, Stage, TrainingPlan }
+
+export interface PlanTemplate {
+  id: string
+  kind: PlanKind
+  name: string
+  createdAt: number
+  data: unknown
+}
 
 /** The intake answers: sections of free text and choices, plus the 7 yes/no health questions. */
 export type IntakeData = Record<string, Record<string, string | number | boolean | undefined>>
@@ -81,6 +89,16 @@ export const coachingApi = {
   addNote: (id: string, text: string) => request<NoteView>('POST', `/v1/files/${encodeURIComponent(id)}/notes`, { text }),
   payments: (id: string) => request<PaymentView[]>('GET', `/v1/files/${encodeURIComponent(id)}/payments`),
   addPayment: (id: string, body: Omit<PaymentView, 'id' | 'createdAt'>) => request<PaymentView>('POST', `/v1/files/${encodeURIComponent(id)}/payments`, body),
+
+  /* Plans */
+  draft: (id: string, kind: PlanKind) => request<{ data: unknown; updatedAt: number | null; fromVersion: number | null }>('GET', `/v1/files/${encodeURIComponent(id)}/plans/${kind}/draft`),
+  saveDraft: (id: string, kind: PlanKind, data: unknown) => request<{ ok: true }>('PUT', `/v1/files/${encodeURIComponent(id)}/plans/${kind}/draft`, { data }),
+  publish: (id: string, kind: PlanKind, note: string) => request<{ version: number }>('POST', `/v1/files/${encodeURIComponent(id)}/plans/${kind}/publish`, { note }),
+  versions: (id: string, kind: PlanKind) => request<PublishedPlan[]>('GET', `/v1/files/${encodeURIComponent(id)}/plans/${kind}/versions`),
+  templates: (kind: PlanKind) => request<PlanTemplate[]>('GET', `/v1/templates?kind=${kind}`),
+  addTemplate: (kind: PlanKind, name: string, data: unknown) => request<{ id: string }>('POST', '/v1/templates', { kind, name, data }),
+  deleteTemplate: (id: string) => request<null>('DELETE', `/v1/templates/${encodeURIComponent(id)}`),
+  myPlans: () => request<MyPlans>('GET', '/v1/me/plans'),
 }
 
 /** Plain-language messages for the server's answers. */
@@ -96,6 +114,7 @@ export function coachingErrorMessage(error: unknown) {
       consent_required: 'Please give consent first.',
       consent_outdated: 'The consent wording has changed. Please read and agree again.',
       too_large: 'That’s too much text. Please shorten it.',
+      no_draft: 'Save a draft first, then publish.',
       no_access: 'This account doesn’t have access yet.',
       bad_request: 'Please check the details and try again.',
     }[code] ?? 'Something went wrong. Please try again.'

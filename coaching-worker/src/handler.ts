@@ -1,5 +1,6 @@
 import { CONSENT_VERSION, consentOk, createFile, fileForCoach, handleFiles } from './files'
 import { HttpError, base64url, json, notFound, readJson, sha256Hex, str } from './http'
+import { handlePlans } from './plans'
 import type {
   AuthService,
   ClientSummary,
@@ -162,7 +163,10 @@ export async function handle(request: Request, { store, auth, sealer, config }: 
     if (me.role === 'client' && me.status === 'ended') throw new HttpError(403, 'no_access')
 
     /* ----- Client files, pipeline, consent, intake, notes, payments ----- */
-    const fileResponse = await handleFiles(request, path, me, { store, sealer, now, random, consentVersion, headers })
+    const filesDeps = { store, sealer, now, random, consentVersion, headers }
+    const planResponse = await handlePlans(request, path, me, filesDeps)
+    if (planResponse) return planResponse
+    const fileResponse = await handleFiles(request, path, me, filesDeps)
     if (fileResponse) return fileResponse
 
     /* ----- One client's profile: the client themselves, or their coach ----- */

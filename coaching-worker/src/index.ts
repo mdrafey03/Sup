@@ -1,6 +1,6 @@
 import { createClerkClient, verifyToken } from '@clerk/backend'
 import { handle } from './handler'
-import type { AuditRow, AuthService, CoachingStore, ConsentRow, FileRow, InviteRow, NoteRow, PaymentRow, Sealer, StageEventRow, UserRow } from './protocol'
+import type { AuditRow, AuthService, CoachingStore, ConsentRow, FileRow, InviteRow, NoteRow, PaymentRow, PlanVersionRow, Sealer, StageEventRow, TemplateRow, UserRow } from './protocol'
 import { aesSealer } from './seal'
 
 interface Env {
@@ -249,8 +249,62 @@ function d1Store(db: D1Database): CoachingStore {
         createdAt: r.created_at as number,
       }))
     },
+
+    /* ----- Plans ----- */
+    async getDraft(fileId, kind) {
+      const r = await db.prepare('SELECT data, updated_at FROM plan_drafts WHERE file_id = ? AND kind = ?').bind(fileId, kind).first<{ data: string; updated_at: number }>()
+      return r ? { data: r.data, updatedAt: r.updated_at } : null
+    },
+    async putDraft(fileId, kind, data, at) {
+      await db
+        .prepare('INSERT INTO plan_drafts (file_id, kind, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (file_id, kind) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at')
+        .bind(fileId, kind, data, at)
+        .run()
+    },
+    async listVersions(fileId, kind) {
+      const { results } = await db.prepare('SELECT * FROM plan_versions WHERE file_id = ? AND kind = ? ORDER BY version').bind(fileId, kind).all<Record<string, string | number>>()
+      return results.map((r) => ({
+        fileId: r.file_id as string,
+        kind: r.kind as PlanVersionRow['kind'],
+        version: r.version as number,
+        data: r.data as string,
+        note: r.note as string,
+        publishedAt: r.published_at as number,
+        authorId: r.author_id as string,
+      }))
+    },
+    async addVersion(v: PlanVersionRow) {
+      // The primary key (file, kind, version) refuses a duplicate number.
+      await db
+        .prepare('INSERT INTO plan_versions (file_id, kind, version, data, note, published_at, author_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .bind(v.fileId, v.kind, v.version, v.data, v.note, v.publishedAt, v.authorId)
+        .run()
+    },
+    async listTemplates(coachId, kind) {
+      const { results } = await db.prepare('SELECT * FROM plan_templates WHERE coach_id = ? AND kind = ? ORDER BY created_at DESC').bind(coachId, kind).all<Record<string, string | number>>()
+      return results.map(template)
+    },
+    async getTemplate(id) {
+      const r = await db.prepare('SELECT * FROM plan_templates WHERE id = ?').bind(id).first<Record<string, string | number>>()
+      return r ? template(r) : null
+    },
+    async addTemplate(t: TemplateRow) {
+      await db.prepare('INSERT INTO plan_templates (id, coach_id, kind, name, data, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(t.id, t.coachId, t.kind, t.name, t.data, t.createdAt).run()
+    },
+    async deleteTemplate(id) {
+      await db.prepare('DELETE FROM plan_templates WHERE id = ?').bind(id).run()
+    },
   }
 }
+
+const template = (r: Record<string, string | number>): TemplateRow => ({
+  id: r.id as string,
+  coachId: r.coach_id as string,
+  kind: r.kind as TemplateRow['kind'],
+  name: r.name as string,
+  data: r.data as string,
+  createdAt: r.created_at as number,
+})
 
 interface FileDb {
   id: string

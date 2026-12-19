@@ -15,6 +15,7 @@ import { coachingApi, coachingErrorMessage, useSession } from '@/lib/coaching-ap
 import { ConfirmHost, confirmAction } from '@/components/shared/confirm'
 import { toast } from 'sonner'
 import { IntakePage } from './Intake'
+import { MyPlanPage } from './MyPlan'
 import { cn } from '@/lib/utils'
 
 /**
@@ -157,16 +158,6 @@ function TodayPage() {
   )
 }
 
-function PlanPage() {
-  const t = useT()
-  return (
-    <>
-      <Title>{t('plan.title')}</Title>
-      <EmptyState title={t('plan.emptyTitle')} description={t('plan.emptyBody')} />
-    </>
-  )
-}
-
 const LOG_ITEMS: { icon: LucideIcon; title: StringKey; hint: StringKey; color: string }[] = [
   { icon: Utensils, title: 'log.food', hint: 'log.foodHint', color: 'var(--fuel)' },
   { icon: Dumbbell, title: 'log.training', hint: 'log.trainingHint', color: 'var(--train)' },
@@ -279,7 +270,7 @@ const makeRouter = () =>
     element: <Shell />,
     children: [
       { index: true, element: <TodayPage /> },
-      { path: 'plan', element: <PlanPage /> },
+      { path: 'plan', element: <MyPlanPage /> },
       { path: 'log', element: <LogPage /> },
       { path: 'check-in', element: <CheckInPage /> },
       { path: 'me', element: <MePage /> },

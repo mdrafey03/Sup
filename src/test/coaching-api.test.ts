@@ -356,3 +356,105 @@ describe('files never cross between clients or coaches', () => {
     expect((await call('stranger', 'POST', '/v1/me/consent', CONSENT)).status).toBe(403)
   })
 })
+
+/* ---------- Step 4: plans ---------- */
+
+const TRAINING = { startDate: '2027-01-04', weeks: '8', progression: 'Add 2.5 kg at the top of the range', note: 'Form first', days: { mon: { name: 'Push', rest: false, warmup: '', exercises: [{ id: 'e1', name: 'Bench press', sets: '3', reps: '8-10', rest: '90 s', effort: '2 RIR', note: '', video: '' }], cardio: '' } } }
+const NUTRITION = { targets: { kcal: '2100', protein: '150', carbs: '220', fat: '60', fiber: '30', water: '3', steps: '10000' }, basis: 'From intake', meals: [], supplements: [], guidelines: '', note: '' }
+
+async function clientWithConsent(who: Who, name: string, email: string) {
+  const id = await fileWithClient(who, name, email)
+  await call(who, 'POST', '/v1/me/consent', CONSENT)
+  return id
+}
+
+describe('plans: draft, publish, versions', () => {
+  it('the client sees nothing until the coach publishes, then the published version', async () => {
+    const id = await clientWithConsent('aman', 'Aman', 'aman@example.com')
+    await call('coach', 'PUT', `/v1/files/${id}/plans/training/draft`, { data: TRAINING })
+    expect((await call('aman', 'GET', '/v1/me/plans')).body).toEqual({ training: null, nutrition: null, history: [] })
+    const pub = await call('coach', 'POST', `/v1/files/${id}/plans/training/publish`, { note: 'First plan' })
+    expect(pub.status).toBe(201)
+    const mine = (await call('aman', 'GET', '/v1/me/plans')).body
+    expect(mine.training).toMatchObject({ version: 1, note: 'First plan', data: { days: { mon: { name: 'Push' } } } })
+  })
+
+  it('keeps old versions unchanged and tells the client what changed', async () => {
+    const id = await clientWithConsent('aman', 'Aman', 'aman@example.com')
+    await call('coach', 'PUT', `/v1/files/${id}/plans/nutrition/draft`, { data: NUTRITION })
+    await call('coach', 'POST', `/v1/files/${id}/plans/nutrition/publish`, { note: 'Start' })
+    clock += 1000
+    // The coach edits the draft: the client still sees version 1 until it is published.
+    await call('coach', 'PUT', `/v1/files/${id}/plans/nutrition/draft`, { data: { ...NUTRITION, targets: { ...NUTRITION.targets, carbs: '250' } } })
+    expect((await call('aman', 'GET', '/v1/me/plans')).body.nutrition.data.targets.carbs).toBe('220')
+    await call('coach', 'POST', `/v1/files/${id}/plans/nutrition/publish`, { note: 'More carbs on training days' })
+    const mine = (await call('aman', 'GET', '/v1/me/plans')).body
+    expect(mine.nutrition).toMatchObject({ version: 2, data: { targets: { carbs: '250' } } })
+    expect(mine.history.map((h: { note: string }) => h.note)).toEqual(['More carbs on training days', 'Start'])
+    const versions = (await call('coach', 'GET', `/v1/files/${id}/plans/nutrition/versions`)).body
+    expect(versions.map((v: { version: number; data: { targets: { carbs: string } } }) => [v.version, v.data.targets.carbs])).toEqual([
+      [2, '250'],
+      [1, '220'],
+    ])
+  })
+
+  it('publishing needs a draft, and a new draft starts from the latest version', async () => {
+    const id = await clientWithConsent('aman', 'Aman', 'aman@example.com')
+    expect((await call('coach', 'POST', `/v1/files/${id}/plans/training/publish`, { note: '' })).status).toBe(409)
+    await call('coach', 'PUT', `/v1/files/${id}/plans/training/draft`, { data: TRAINING })
+    await call('coach', 'POST', `/v1/files/${id}/plans/training/publish`, { note: 'v1' })
+    expect((await call('coach', 'GET', `/v1/files/${id}/plans/training/draft`)).body).toMatchObject({ data: { note: 'Form first' } })
+    expect((await call('coach', 'GET', `/v1/files/${id}/plans/cardio/draft`)).status).toBe(404)
+  })
+})
+
+describe('plans stay private', () => {
+  it('a client can’t read drafts, versions, templates or change a plan', async () => {
+    const id = await clientWithConsent('aman', 'Aman', 'aman@example.com')
+    await call('coach', 'PUT', `/v1/files/${id}/plans/training/draft`, { data: TRAINING })
+    for (const [m, p] of [
+      ['GET', `/v1/files/${id}/plans/training/draft`],
+      ['GET', `/v1/files/${id}/plans/training/versions`],
+      ['GET', '/v1/templates?kind=training'],
+    ] as const) {
+      expect((await call('aman', m, p)).status, p).toBe(404)
+    }
+    expect((await call('aman', 'PUT', `/v1/files/${id}/plans/training/draft`, { data: TRAINING })).status).toBe(404)
+    expect((await call('aman', 'POST', `/v1/files/${id}/plans/training/publish`, { note: 'hacked' })).status).toBe(404)
+  })
+
+  it('another client sees only their own plan; another coach sees nothing', async () => {
+    const amanFile = await clientWithConsent('aman', 'Aman', 'aman@example.com')
+    await clientWithConsent('bina', 'Bina', 'bina@example.com')
+    await call('coach', 'PUT', `/v1/files/${amanFile}/plans/training/draft`, { data: TRAINING })
+    await call('coach', 'POST', `/v1/files/${amanFile}/plans/training/publish`, { note: 'Aman v1' })
+    expect((await call('bina', 'GET', '/v1/me/plans')).body.training).toBeNull()
+    expect((await call('coach2', 'GET', `/v1/files/${amanFile}/plans/training/draft`)).status).toBe(404)
+    expect((await call('coach2', 'GET', `/v1/files/${amanFile}/plans/training/versions`)).status).toBe(404)
+  })
+
+  it('no plans without consent, and none after it is withdrawn', async () => {
+    const id = await fileWithClient('aman', 'Aman', 'aman@example.com')
+    expect((await call('aman', 'GET', '/v1/me/plans')).status).toBe(403)
+    await call('aman', 'POST', '/v1/me/consent', CONSENT)
+    await call('coach', 'PUT', `/v1/files/${id}/plans/training/draft`, { data: TRAINING })
+    await call('coach', 'POST', `/v1/files/${id}/plans/training/publish`, { note: 'v1' })
+    expect((await call('aman', 'GET', '/v1/me/plans')).status).toBe(200)
+    await call('aman', 'POST', '/v1/me/consent/withdraw')
+    expect((await call('aman', 'GET', '/v1/me/plans')).status).toBe(403)
+  })
+
+  it('templates belong to their coach only', async () => {
+    const created = await call('coach', 'POST', '/v1/templates', { kind: 'training', name: 'Fat loss, 4 days', data: TRAINING })
+    expect(created.status).toBe(201)
+    expect((await call('coach', 'GET', '/v1/templates?kind=training')).body.map((t: { name: string }) => t.name)).toEqual(['Fat loss, 4 days'])
+    expect((await call('coach2', 'GET', '/v1/templates?kind=training')).body).toEqual([])
+    expect((await call('coach2', 'DELETE', `/v1/templates/${created.body.id}`)).status).toBe(404)
+    expect((await call('coach', 'DELETE', `/v1/templates/${created.body.id}`)).status).toBe(204)
+  })
+
+  it('rejects an oversized plan', async () => {
+    const id = await clientWithConsent('aman', 'Aman', 'aman@example.com')
+    expect((await call('coach', 'PUT', `/v1/files/${id}/plans/training/draft`, { data: { note: 'x'.repeat(70000) } })).status).toBe(413)
+  })
+})
