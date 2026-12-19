@@ -1,6 +1,6 @@
 # Coaching app plan: for approval, nothing built yet
 
-*19 Dec 2026, updated · branch `coaching-app` (local only, not pushed) · your personal Fit Track stays exactly as it is · no new brand or domain needed*
+*19 Dec 2026, updated · branch `coaching-app` (local only, not pushed) · **one app** at rafeysupermodel.in · your own Fit Track stays exactly as it is · nothing new to buy*
 
 ## What exists today
 
@@ -11,11 +11,14 @@
 
 ## The design in one line
 
-One installable app (a PWA). You sign in with an email one-time code, the server checks that sign-in on every request, and your role decides what you see:
-- **Coach:** all your clients.
-- **Client:** only their own data.
+**One app, one address (rafeysupermodel.in), one code base.** People sign in, the server checks that sign-in on every request, and who you are decides what you see:
 
-It runs on new, separate Cloudflare resources, so your personal Fit Track keeps running untouched.
+- **You (owner):** a switch at the top, **My Fit Track | Coach**.
+  - **My Fit Track** is exactly today's app: same screens, same data, same sending.
+  - **Coach** is your clients: board, plans, reviews.
+- **Client:** only their own simple client view. They never see the switch or your data.
+
+Client data goes on new, separate Cloudflare resources (its own server, database and photo store). Your own data stays where it is today (see 5a), so nothing about your Fit Track changes.
 
 ## 1. Accounts and security
 
@@ -85,28 +88,27 @@ These reuse Fit Track's existing logging screens, simplified.
 
 ## 5. Branding and hosting (nothing new to buy)
 
-- **Name and look:** the coaching app keeps the **Fit Track** name, logo and look, with "Coach Rafey" shown on client screens. All of it sits in one brand file, so a new name can be added later in minutes.
-- **Address:** a free sub-address of the domain you already own, e.g. **`coach.rafeysupermodel.in`**, hosted free on Cloudflare Pages.
-  - To set it up, you add one DNS record where rafeysupermodel.in is registered. I'll write the steps click by click.
-  - Until then it can run on a free `*.pages.dev` test address.
+- **Name and look:** **Fit Track**, same logo and look, with "Coach Rafey" shown on client screens. It all sits in one brand file, so a new name can be added later in minutes.
+- **Address:** **rafeysupermodel.in**, the same one you use today. Clients install it from there with "Add to Home Screen".
+- **Testing before it goes live:** the branch is previewed on a free test address, with test clients only. It merges into the live site only with your OK.
 
-## 5a. Your personal Fit Track does not change
+## 5a. Your own Fit Track does not change
 
-- **rafeysupermodel.in stays exactly as it is today:** same screens, same login, same data, same way of sending to your trainer. The coaching app is a separate copy with its own server and database, so nothing in it can touch your personal app or data.
-- **You use both:**
-  - **Your own training:** the personal Fit Track, as now.
-  - **Coaching:** the coach app, where you log in as Coach.
-- **Optional, later:** if you ever want your own logs inside the coach app too, I can copy them across once, with your OK.
+- **"My Fit Track" is today's app, unchanged:** same screens, same data, same sync code, same way of sending to your trainer. Your data stays on today's system at first, so nothing can break for you.
+- **Client data never mixes with yours.** It lives in the new, separate database and photo store.
+- **Today's "Coach" page** (the client profiles inside your account) stays until the new Coach side replaces it. Then it's moved or removed only with your OK.
+- **Optional, later:** move your own data onto the new secure server too, with the same screens and your OK. Until then you keep using your sync code as now.
+- **Why one app is not double work:** one code base, one address, one install. Client screens reuse your Fit Track screens, so every improvement helps both.
 
 ## 6. Build order (each step only after your OK)
 
-1. **Foundation (branch only):** brand file, role-aware app shell, Hindi/English text setup, the client and coach navigation. No server.
+1. **Foundation (branch only):** brand file; the **My Fit Track | Coach** switch for you; the client view and its navigation; Hindi/English text setup. My Fit Track is left exactly as it is. No server.
 2. **Sign-in and server:** Clerk roles and invites, the `coaching-api` Worker, the `coaching` database, the R2 bucket, and access-rule tests. **Creating these Cloudflare resources and deploying a test Worker needs your OK.**
 3. Pipeline, intake with PAR-Q+, counseling notes, consent.
 4. Plan builder and the client's "My plan".
 5. Client daily logging, photos, weekly check-in, measurements, fitness test.
 6. Coach board, weekly review and comments.
-7. Backups, export/delete, privacy notice, a trial with one real client on the test address, then **go live only with your OK**.
+7. Backups, export/delete, privacy notice, and a trial with one real client on the test address. Then **merge into rafeysupermodel.in only with your OK**, after checking that My Fit Track still works exactly as before.
 
 ## What I need from you
 
