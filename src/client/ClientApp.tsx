@@ -1,4 +1,4 @@
-import { CalendarCheck, ClipboardList, House, ShieldCheck, TrendingUp, UserRound, type LucideIcon } from 'lucide-react'
+import { CalendarCheck, ClipboardList, House, MessageCircle, ShieldCheck, TrendingUp, UserRound, type LucideIcon } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { useClerk, useUser } from '@clerk/react'
@@ -16,7 +16,7 @@ import { coachingApi, coachingErrorMessage, useSession } from '@/lib/coaching-ap
 import { ConfirmHost, confirmAction } from '@/components/shared/confirm'
 import { toast } from 'sonner'
 import { IntakePage } from './Intake'
-import { CheckInPage as ClientCheckInPage } from './CheckIn'
+import { CheckInPage as ClientCheckInPage, REPLY_SEEN } from './CheckIn'
 import { MyPlanPage, usePlans } from './MyPlan'
 import { ProgressPage } from './Progress'
 import { TodayLog, flushLogQueue } from './TodayLog'
@@ -161,9 +161,33 @@ function TodayPage() {
           </span>
         </Link>
       )}
+      <ReplyBanner />
       <DueBanner />
       {hasPlan ? <TodayLog /> : <EmptyState title={t('today.emptyTitle')} description={t('today.emptyBody')} />}
     </>
+  )
+}
+
+/** "Coach Rafey replied to your check-in" on Today, until the client opens it. */
+function ReplyBanner() {
+  const t = useT()
+  const [latest, setLatest] = useState(0)
+  useEffect(() => {
+    let cancelled = false
+    coachingApi
+      .myCheckins()
+      .then((list) => !cancelled && setLatest(Math.max(0, ...list.map((c) => c.review?.reviewedAt ?? 0))))
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  if (!latest || latest <= Number(localStorage.getItem(REPLY_SEEN) ?? 0)) return null
+  return (
+    <Link to="/check-in" className="mb-4 flex items-center gap-3 rounded-2xl border-2 border-primary/60 bg-primary/10 p-4">
+      <MessageCircle className="size-6 shrink-0 text-primary" aria-hidden />
+      <span className="font-display text-base font-extrabold">{t('review.banner')}</span>
+    </Link>
   )
 }
 

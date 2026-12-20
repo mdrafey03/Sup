@@ -1,6 +1,6 @@
 import { createClerkClient, verifyToken } from '@clerk/backend'
 import { handle } from './handler'
-import type { AuditRow, AuthService, CheckinRow, CoachingStore, ConsentRow, FileRow, InviteRow, NoteRow, PaymentRow, PhotoBytes, PhotoRow, PlanVersionRow, Sealer, StageEventRow, TemplateRow, TestRow, UserRow } from './protocol'
+import type { AuditRow, AuthService, CheckinRow, CoachingStore, ConsentRow, FileRow, InviteRow, NoteRow, PaymentRow, PhotoBytes, PhotoRow, PlanVersionRow, Sealer, StageEventRow, TemplateRow, TestRow, UserRow, ReviewRow } from './protocol'
 import { aesSealer } from './seal'
 
 interface Env {
@@ -347,6 +347,16 @@ function d1Store(db: D1Database): CoachingStore {
     },
     async deleteTest(id) {
       await db.prepare('DELETE FROM fitness_tests WHERE id = ?').bind(id).run()
+    },
+    async putReview(r: ReviewRow) {
+      await db
+        .prepare('INSERT INTO checkin_reviews (checkin_id, file_id, sealed, reviewed_at, coach_id) VALUES (?, ?, ?, ?, ?) ON CONFLICT (checkin_id) DO UPDATE SET sealed = excluded.sealed, reviewed_at = excluded.reviewed_at, coach_id = excluded.coach_id')
+        .bind(r.checkinId, r.fileId, r.sealed, r.reviewedAt, r.coachId)
+        .run()
+    },
+    async listReviews(fileId) {
+      const { results } = await db.prepare('SELECT * FROM checkin_reviews WHERE file_id = ?').bind(fileId).all<Record<string, string | number>>()
+      return results.map((r) => ({ checkinId: r.checkin_id as string, fileId: r.file_id as string, sealed: r.sealed as string, reviewedAt: r.reviewed_at as number, coachId: r.coach_id as string }))
     },
   }
 }

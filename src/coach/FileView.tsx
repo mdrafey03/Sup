@@ -1,6 +1,6 @@
 import { ArrowLeft, Copy, LoaderCircle, MessageCircle, Stethoscope } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { BRAND } from '@/brand'
 import { INTAKE_SECTIONS, SCREEN_QUESTIONS } from '@/client/Intake'
@@ -355,7 +355,8 @@ function PaymentsTab({ file, reload }: { file: FileDetail; reload: () => void })
 export function FileView() {
   const { id = '' } = useParams()
   const [file, setFile] = useState<FileDetail | null>(null)
-  const [tab, setTab] = useState<Tab>('overview')
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState<Tab>(() => (params.get('tab') as Tab | null) ?? 'overview')
   const [version, setVersion] = useState(0)
   const reload = () => setVersion((v) => v + 1)
 

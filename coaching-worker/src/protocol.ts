@@ -95,6 +95,9 @@ export interface CoachingStore {
   addTest(row: TestRow): Promise<void>
   listTests(fileId: string): Promise<TestRow[]>
   deleteTest(id: string): Promise<void>
+  /* Step 6 */
+  putReview(row: ReviewRow): Promise<void>
+  listReviews(fileId: string): Promise<ReviewRow[]>
 }
 
 /** Where sealed photo bytes live (KV in production, a Map in tests). */
@@ -125,6 +128,20 @@ export interface CheckinRow {
   periodStart: string
   sealed: string
   submittedAt: number
+}
+
+/** The coach's reply to a check-in (sealed). */
+export interface ReviewRow {
+  checkinId: string
+  fileId: string
+  sealed: string
+  reviewedAt: number
+  coachId: string
+}
+
+export interface ReviewView {
+  text: string
+  reviewedAt: number
 }
 
 export const PHOTO_SLOTS = ['front', 'side', 'back', 'face'] as const
@@ -188,6 +205,8 @@ export interface CheckinView {
   periodStart: string
   submittedAt: number
   data: CheckinData
+  /** The coach's reply, once they have reviewed it (and the client hasn't re-sent since). */
+  review: ReviewView | null
 }
 
 export type PhotoView = Omit<PhotoRow, 'fileId'>
@@ -467,7 +486,7 @@ export interface InviteCreated extends InviteSummary {
 
 export function memoryCoachingStore(): CoachingStore & {
   auditLog: AuditRow[]
-  raw: { intakes: Map<string, { sealed: string; updatedAt: number }>; notes: NoteRow[]; logs: Map<string, { date: string; sealed: string; updatedAt: number; fileId: string }>; checkins: CheckinRow[] }
+  raw: { intakes: Map<string, { sealed: string; updatedAt: number }>; notes: NoteRow[]; logs: Map<string, { date: string; sealed: string; updatedAt: number; fileId: string }>; checkins: CheckinRow[]; reviews: ReviewRow[] }
 } {
   const users = new Map<string, UserRow>()
   const invites = new Map<string, InviteRow>()
@@ -485,10 +504,11 @@ export function memoryCoachingStore(): CoachingStore & {
   const checkins: CheckinRow[] = []
   const photos: PhotoRow[] = []
   const tests: TestRow[] = []
+  const reviews: ReviewRow[] = []
   const copy = <T>(v: T | undefined) => (v ? { ...v } : null)
   return {
     auditLog,
-    raw: { intakes, notes, logs, checkins },
+    raw: { intakes, notes, logs, checkins, reviews },
     async getUser(id) {
       return copy(users.get(id))
     },
@@ -641,6 +661,14 @@ export function memoryCoachingStore(): CoachingStore & {
     async deleteTest(id) {
       const i = tests.findIndex((t) => t.id === id)
       if (i >= 0) tests.splice(i, 1)
+    },
+    async putReview(row) {
+      const i = reviews.findIndex((r) => r.checkinId === row.checkinId)
+      if (i >= 0) reviews[i] = { ...row }
+      else reviews.push({ ...row })
+    },
+    async listReviews(fileId) {
+      return reviews.filter((r) => r.fileId === fileId).map((r) => ({ ...r }))
     },
   }
 }

@@ -2,6 +2,11 @@ import { create } from 'zustand'
 import type { CheckinData, CheckinView, ClientSummary, DailyLogData, FileDetail, FileSummary, InviteCreated, InviteSummary, MeResponse, MyPlans, NoteView, NutritionPlan, PaymentView, PhotoSlot, PhotoView, PlanKind, PublishedPlan, Stage, TestView, TrainingPlan } from '../../coaching-worker/src/protocol'
 export { CONSENT_VERSION } from '../../coaching-worker/src/files'
 export { STAGES, WEEKDAYS } from '../../coaching-worker/src/protocol'
+import type { BoardRow } from '../../coaching-worker/src/shared/board'
+import type { ReviewQueueItem } from '../../coaching-worker/src/reviews'
+import type { ReviewView } from '../../coaching-worker/src/protocol'
+export type { BoardFlag, BoardRow } from '../../coaching-worker/src/shared/board'
+export type { ReviewQueueItem, ReviewView }
 
 /**
  * Talks to the coaching server. Only used when the app is built with VITE_COACHING=1;
@@ -112,6 +117,10 @@ export const coachingApi = {
   fileLogs: (id: string, from: string, to: string) => request<{ date: string; updatedAt: number; data: DailyLogData }[]>('GET', `/v1/files/${encodeURIComponent(id)}/logs?from=${from}&to=${to}`),
   fileCheckins: (id: string) => request<CheckinView[]>('GET', `/v1/files/${encodeURIComponent(id)}/checkins`),
   filePhotos: (id: string) => request<PhotoView[]>('GET', `/v1/files/${encodeURIComponent(id)}/photos`),
+  board: (today: string) => request<{ today: string; rows: BoardRow[] }>('GET', `/v1/board?today=${today}`),
+  reviews: () => request<ReviewQueueItem[]>('GET', '/v1/reviews'),
+  reviewCheckin: (fileId: string, checkinId: string, text: string) =>
+    request<ReviewView>('POST', `/v1/files/${encodeURIComponent(fileId)}/checkins/${encodeURIComponent(checkinId)}/review`, { text }),
   fileTests: (id: string) => request<TestView[]>('GET', `/v1/files/${encodeURIComponent(id)}/tests`),
   addTest: (id: string, date: string, results: TestView['results']) => request<TestView>('POST', `/v1/files/${encodeURIComponent(id)}/tests`, { date, results }),
   deleteTest: (id: string, testId: string) => request<null>('DELETE', `/v1/files/${encodeURIComponent(id)}/tests/${encodeURIComponent(testId)}`),

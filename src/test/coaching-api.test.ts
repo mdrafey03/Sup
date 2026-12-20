@@ -579,3 +579,80 @@ describe('fitness tests and schedule', () => {
     expect((await call('coach', 'POST', `/v1/files/${id}/schedule`, { checkinDay: 9 })).status).toBe(400)
   })
 })
+
+describe('step 6: client board', () => {
+  const activate = (id: string) => call('coach', 'POST', `/v1/files/${id}/stage`, { stage: 'active', note: '' })
+
+  it('shows each active client with a colour, quiet ones first; only to their coach', async () => {
+    const aman = await clientWithConsent('aman', 'Aman', 'aman@example.com')
+    const bina = await clientWithConsent('bina', 'Bina', 'bina@example.com')
+    await activate(aman)
+    await activate(bina)
+    await call('aman', 'PUT', `/v1/me/logs/${day()}`, { data: { ...LOG, note: 'Knee a bit sore' } })
+    const res = await call('coach', 'GET', `/v1/board?today=${day()}`)
+    expect(res.status).toBe(200)
+    const rows = res.body.rows as { name: string; status: string; flags: { key: string }[] }[]
+    expect(rows.map((r) => `${r.name}:${r.status}`)).toEqual(['Bina:red', 'Aman:green'])
+    expect(rows[1].flags.map((f) => f.key)).toContain('note')
+    expect(store.auditLog.some((a) => a.action === 'viewed_board')).toBe(true)
+    expect((await call('coach2', 'GET', '/v1/board')).body.rows).toEqual([])
+    expect((await call('aman', 'GET', '/v1/board')).status).toBe(404)
+    expect((await call('stranger', 'GET', '/v1/board')).status).toBe(403)
+  })
+
+  it('shows no health data for a client without consent', async () => {
+    const id = await fileWithClient('aman', 'Aman', 'aman@example.com')
+    await activate(id)
+    const row = (await call('coach', 'GET', '/v1/board')).body.rows[0]
+    expect(row).toMatchObject({ name: 'Aman', status: 'grey', lastLog: null, checkin: null })
+  })
+})
+
+describe('step 6: check-in reviews', () => {
+  async function sent() {
+    const id = await clientWithConsent('aman', 'Aman', 'aman@example.com')
+    await call('coach', 'POST', `/v1/files/${id}/stage`, { stage: 'active', note: '' })
+    await call('aman', 'POST', '/v1/me/checkins', { kind: 'weekly', periodStart: day(-6), data: { win: 'All sessions', questions: 'Can I swap rice for roti?' } })
+    const queue = (await call('coach', 'GET', '/v1/reviews')).body
+    return { id, queue, checkinId: queue[0]?.checkinId as string }
+  }
+
+  it('a sent check-in waits in the queue; the reply reaches the client and clears it', async () => {
+    const { id, queue, checkinId } = await sent()
+    expect(queue).toEqual([expect.objectContaining({ fileId: id, name: 'Aman', kind: 'weekly', hasQuestions: true })])
+    const board = (await call('coach', 'GET', '/v1/board')).body.rows[0]
+    expect(board.checkin).toBe('review')
+    expect(board.flags.map((f: { key: string }) => f.key)).toContain('questions')
+
+    const reply = await call('coach', 'POST', `/v1/files/${id}/checkins/${checkinId}/review`, { text: 'Great week. Yes, 2 rotis instead of the rice.' })
+    expect(reply.status).toBe(201)
+    expect((await call('coach', 'GET', '/v1/reviews')).body).toEqual([])
+    const mine = (await call('aman', 'GET', '/v1/me/checkins')).body
+    expect(mine[0].review.text).toBe('Great week. Yes, 2 rotis instead of the rice.')
+    expect(store.raw.reviews[0].sealed).not.toContain('rotis')
+    expect(store.auditLog.some((a) => a.action === 'reviewed_checkin' && a.subjectId === id)).toBe(true)
+  })
+
+  it('a check-in re-sent after the reply goes back in the queue, the old reply stays visible', async () => {
+    const { id, checkinId } = await sent()
+    await call('coach', 'POST', `/v1/files/${id}/checkins/${checkinId}/review`, { text: 'Nice' })
+    clock += 60_000
+    await call('aman', 'POST', '/v1/me/checkins', { kind: 'weekly', periodStart: day(-6), data: { win: 'All sessions + 10k steps' } })
+    expect((await call('coach', 'GET', '/v1/reviews')).body).toHaveLength(1)
+    expect((await call('aman', 'GET', '/v1/me/checkins')).body[0].review.text).toBe('Nice')
+  })
+
+  it('nobody else can reply or read the reply; empty replies are refused', async () => {
+    const { id, checkinId } = await sent()
+    await clientWithConsent('bina', 'Bina', 'bina@example.com')
+    expect((await call('coach2', 'POST', `/v1/files/${id}/checkins/${checkinId}/review`, { text: 'x' })).status).toBe(404)
+    expect((await call('aman', 'POST', `/v1/files/${id}/checkins/${checkinId}/review`, { text: 'x' })).status).toBe(404)
+    expect((await call('coach', 'POST', `/v1/files/${id}/checkins/nope/review`, { text: 'x' })).status).toBe(404)
+    expect((await call('coach', 'POST', `/v1/files/${id}/checkins/${checkinId}/review`, { text: '   ' })).status).toBe(400)
+    expect((await call('coach2', 'GET', '/v1/reviews')).body).toEqual([])
+    expect((await call('bina', 'GET', '/v1/reviews')).status).toBe(404)
+    await call('coach', 'POST', `/v1/files/${id}/checkins/${checkinId}/review`, { text: 'Private reply' })
+    expect(JSON.stringify((await call('bina', 'GET', '/v1/me/checkins')).body)).not.toContain('Private reply')
+    expect((await call('coach2', 'GET', `/v1/files/${id}/checkins`)).status).toBe(404)
+  })
+})

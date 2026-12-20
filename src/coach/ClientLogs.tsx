@@ -1,4 +1,5 @@
 import { Plus, Send, Trash2 } from 'lucide-react'
+import { Link } from 'react-router'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { PhotoImg, SummaryLines } from '@/client/CheckIn'
@@ -142,6 +143,15 @@ export function LogsTab({ file }: { file: FileDetail }) {
                     {Object.entries(c.data.photos).map(([slot, id]) => (id ? <PhotoImg key={slot} id={id} alt={slot} className="aspect-[3/4] w-full" /> : null))}
                   </div>
                 )}
+                {c.review && (
+                  <div className="mt-2 rounded-xl border border-primary/30 p-3 text-sm">
+                    <p className="text-xs font-semibold text-primary">Your reply · {fmt.format(new Date(c.review.reviewedAt))}</p>
+                    <p className="mt-1 whitespace-pre-wrap">{c.review.text}</p>
+                  </div>
+                )}
+                <Link to={`/reviews/${file.id}?c=${c.id}`} className="mt-2 inline-block text-sm font-semibold text-primary hover:underline">
+                  {!c.review || c.review.reviewedAt < c.submittedAt ? 'Review and reply' : 'Open review'}
+                </Link>
               </Panel>
             ))}
           </div>

@@ -2,6 +2,7 @@ import { CONSENT_VERSION, consentOk, createFile, fileForCoach, handleFiles } fro
 import { HttpError, base64url, json, notFound, readJson, sha256Hex, str } from './http'
 import { handleLogs } from './logs'
 import { handlePlans } from './plans'
+import { handleReviews } from './reviews'
 import type {
   AuthService,
   ClientSummary,
@@ -168,6 +169,8 @@ export async function handle(request: Request, { store, auth, sealer, photos, co
 
     /* ----- Client files, pipeline, consent, intake, notes, payments ----- */
     const filesDeps = { store, sealer, now, random, consentVersion, headers }
+    const reviewResponse = await handleReviews(request, path, me, filesDeps)
+    if (reviewResponse) return reviewResponse
     const logResponse = await handleLogs(request, path, me, { ...filesDeps, photos })
     if (logResponse) return logResponse
     const planResponse = await handlePlans(request, path, me, filesDeps)

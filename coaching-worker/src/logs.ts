@@ -1,8 +1,8 @@
 import { consentOk, fileForCoach, type FilesDeps } from './files'
 import { HttpError, base64url, isDate, json, notFound, readJson, str } from './http'
+import { checkinViews } from './reviews'
 import {
   PHOTO_SLOTS,
-  type CheckinView,
   type CoachingStore,
   type FileRow,
   type PhotoBytes,
@@ -112,15 +112,7 @@ export async function handleLogs(request: Request, path: string, me: UserRow, d:
     }
 
     if (part === 'checkins' && !sub && method === 'GET') {
-      const rows = await store.listCheckins(file.id)
-      const views: CheckinView[] = await openAll(d, rows, (r: { id: string; kind: CheckinView['kind']; periodStart: string; submittedAt: number }, data) => ({
-        id: r.id,
-        kind: r.kind,
-        periodStart: r.periodStart,
-        submittedAt: r.submittedAt,
-        data: data as CheckinView['data'],
-      }))
-      return json(views, 200, headers)
+      return json(await checkinViews(store, sealer, file.id), 200, headers)
     }
     if (part === 'checkins' && !sub && method === 'POST') {
       const b = await readJson(request, MAX_CHECKIN)
@@ -204,19 +196,8 @@ export async function handleLogs(request: Request, path: string, me: UserRow, d:
     return json(await openAll(d, rows, (r: { date: string; updatedAt: number }, data) => ({ date: r.date, updatedAt: r.updatedAt, data })), 200, headers)
   }
   if (part === 'checkins') {
-    const rows = await store.listCheckins(file.id)
     await store.audit({ at: now(), actorId: me.id, action: 'viewed_checkins', subjectId: file.id, detail: null })
-    return json(
-      await openAll(d, rows, (r: { id: string; kind: CheckinView['kind']; periodStart: string; submittedAt: number }, data) => ({
-        id: r.id,
-        kind: r.kind,
-        periodStart: r.periodStart,
-        submittedAt: r.submittedAt,
-        data,
-      })),
-      200,
-      headers,
-    )
+    return json(await checkinViews(store, sealer, file.id), 200, headers)
   }
   if (part === 'photos') {
     if (!(await photoConsent(store, file, d.consentVersion))) return json([], 200, headers)

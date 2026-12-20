@@ -17,6 +17,8 @@ import { cn } from '@/lib/utils'
 import { LiveClients } from './LiveClients'
 import { FileView } from './FileView'
 import { LivePipeline } from './Pipeline'
+import { ClientBoard } from './Board'
+import { ReviewQueue, ReviewScreen } from './Reviews'
 
 /**
  * The coaching side, for the owner only. Step 1 is the frame: pages, navigation and
@@ -154,8 +156,11 @@ function ClientsPage() {
   if (COACHING)
     return (
       <>
-        <PageHeader eyebrow="Coach" title="Clients" description="Invite clients and see who has joined. Each client sees only their own data." />
-        <LiveClients />
+        <PageHeader eyebrow="Coach" title="Clients" description="Who logged today, who went quiet, and what needs you. Each client sees only their own data." />
+        <ClientBoard />
+        <div className="mt-8">
+          <LiveClients />
+        </div>
       </>
     )
   return (
@@ -263,6 +268,13 @@ function PlansPage() {
 }
 
 function ReviewsPage() {
+  if (COACHING)
+    return (
+      <>
+        <PageHeader eyebrow="Coach" title="Reviews" description="Weekly and monthly check-ins waiting for your reply, oldest first." />
+        <ReviewQueue />
+      </>
+    )
   return (
     <>
       <PageHeader eyebrow="Coach" title="Reviews" description="Weekly check-ins waiting for your feedback." />
@@ -291,6 +303,7 @@ const makeRouter = () =>
       { path: 'pipeline', element: <PipelinePage /> },
       { path: 'plans', element: <PlansPage /> },
       { path: 'reviews', element: <ReviewsPage /> },
+      { path: 'reviews/:fileId', element: <ReviewScreen /> },
       { path: 'files/:id', element: <FileView /> },
       { path: '*', element: <ClientsPage /> },
     ],

@@ -29,6 +29,8 @@ import { usePlans } from './MyPlan'
  */
 
 const SLOTS: PhotoSlot[] = ['front', 'side', 'back']
+/** When the client last saw a reply from the coach (ms). */
+export const REPLY_SEEN = 'fittrack-reply-seen'
 const MEASURES = ['waist', 'chest', 'hips', 'arms', 'thighs', 'bodyFat'] as const
 
 /** A stored photo, fetched with the login (an <img src> can't carry it). */
@@ -115,6 +117,12 @@ export function CheckInPage() {
       cancelled = true
     }
   }, [today, version])
+
+  // Seeing the replies here clears the "replied" banner on Today.
+  useEffect(() => {
+    const latest = Math.max(0, ...history.map((c) => c.review?.reviewedAt ?? 0))
+    if (latest > Number(localStorage.getItem(REPLY_SEEN) ?? 0)) localStorage.setItem(REPLY_SEEN, String(latest))
+  }, [history])
 
   const summary = useMemo(() => summarize(logs, periodStart, periodEnd, training, nutrition), [logs, periodStart, periodEnd, training, nutrition])
   const sent = history.find((c) => c.kind === kind && c.periodStart === periodStart)
@@ -286,8 +294,18 @@ export function CheckInPage() {
             <h2 className="mb-2 font-display text-base font-extrabold">{t('checkin.history')}</h2>
             <ul className="grid gap-1 text-sm">
               {history.map((c) => (
-                <li key={c.id}>
+                <li key={c.id} className="border-b border-border pb-2 last:border-0 last:pb-0">
                   <b>{t(c.kind === 'monthly' ? 'checkin.monthly' : 'checkin.weekly')}</b> · {fmt.format(parseDay(c.periodStart))} · {c.data.win || '—'}
+                  {c.review ? (
+                    <div className="mt-1.5 rounded-xl bg-primary/10 p-3">
+                      <p className="text-xs font-semibold text-primary">
+                        {t('review.from')} · {fmt.format(new Date(c.review.reviewedAt))}
+                      </p>
+                      <p className="mt-1 whitespace-pre-wrap">{c.review.text}</p>
+                    </div>
+                  ) : (
+                    <p className="mt-0.5 text-xs text-muted-foreground">{t('review.waiting')}</p>
+                  )}
                 </li>
               ))}
             </ul>
