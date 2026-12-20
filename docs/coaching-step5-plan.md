@@ -1,10 +1,10 @@
-# Step 5: client daily logging, photos, weekly check-in and fitness tests: plan for approval
+# Step 5: client daily logging, photos, weekly and monthly check-ins and fitness tests: plan for approval
 
 *20 Dec 2026 · branch `coaching-app` · nothing built yet · live site and your personal Fit Track untouched*
 
 ## Goal
 
-Clients log their day in a couple of minutes, against the plan you published. Once a week they send a check-in with measurements and photos. You record their fitness tests. Your client board and weekly review screens (step 6) are built on top of this data.
+Clients log their day in a couple of minutes, against the plan you published. Once a week they send a short check-in, and every 4 weeks a bigger monthly one with full measurements and side-by-side photos. You record their fitness tests. Your client board and weekly review screens (step 6) are built on top of this data.
 
 ## 1. Today (the client's daily log)
 
@@ -51,6 +51,27 @@ One screen, top to bottom, in English or Hindi:
   - training load
 - **After submitting:** they see "Sent to Coach Rafey". Your reply comes with the weekly review in step 6.
 
+## 3a. Monthly check-in
+
+- **Due every 4 weeks from the client's plan start date** (you can change it per client). **In that week it replaces the weekly check-in**, so clients never fill in two.
+- **They answer:**
+  - biggest win of the month
+  - what to change next month
+  - goals for next month
+  - how close they feel to their goal (0–10)
+  - questions for you
+- **Full measurements:** waist, chest, hips, arms, thighs, and body fat if they measure it.
+- **Photos:** front, side and back, **shown next to last month's** (only with photo consent).
+- **Month summary, attached automatically:**
+  - **weight change over the month** (4-week averages, start against end)
+  - measurement changes since last month
+  - sessions done against planned (%)
+  - average steps, sleep and daily score
+  - calorie and protein days
+  - the training-load trend
+  - any fitness-test results from the month
+- **After submitting:** "Sent to Coach Rafey". Your monthly review, plus any plan changes you publish, comes in step 6.
+
 ## 4. Fitness tests
 
 - In the client file, a new **Fitness tests** tab, for you only: pick a date and enter results.
@@ -66,7 +87,7 @@ One screen, top to bottom, in English or Hindi:
 
 - **New tables:**
   - `daily_logs` (one per client per day, encrypted)
-  - `checkins` (encrypted)
+  - `checkins` (weekly and monthly, encrypted)
   - `photos` (details only; the photo itself, encrypted, sits in KV)
   - `fitness_tests`
 - **Who sees what:**
@@ -86,13 +107,14 @@ One screen, top to bottom, in English or Hindi:
 2. **Training logging:** weight × reps per set, with a "Done as planned" shortcut (**recommended**, shows strength progress), or just done / not done plus how hard?
 3. **Photo storage:** Cloudflare KV, encrypted, no card needed (**recommended**), or R2 (needs a card on your Cloudflare account)?
 4. **Check-in day:** **Sunday by default, changeable per client (recommended)**, or the same fixed day for everyone?
+5. **Monthly check-in:** **every 4 weeks from the plan start, replacing that week's weekly check-in (recommended)**, or on the 1st of each calendar month?
 
 ## Done means
 
 On this computer:
 - a test client logs a day (training sets, meal ticks, water, weight), offline and then online
 - they upload consented progress photos
-- they send a Sunday check-in with the automatic numbers attached
+- they send a Sunday check-in with the automatic numbers attached, and a monthly check-in with the month summary and photos next to last month
 - you add a fitness test, and see their logs, check-in and photos in the Logs tab
 - all break-in tests pass
 
