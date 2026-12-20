@@ -25,7 +25,7 @@ function readCache(): MyPlans | null {
   }
 }
 
-function usePlans() {
+export function usePlans() {
   const [plans, setPlans] = useState<MyPlans | null>(readCache)
   const [offline, setOffline] = useState(false)
   useEffect(() => {

@@ -1,5 +1,6 @@
 import { CONSENT_VERSION, consentOk, createFile, fileForCoach, handleFiles } from './files'
 import { HttpError, base64url, json, notFound, readJson, sha256Hex, str } from './http'
+import { handleLogs } from './logs'
 import { handlePlans } from './plans'
 import type {
   AuthService,
@@ -9,6 +10,7 @@ import type {
   InviteRow,
   InviteSummary,
   MeResponse,
+  PhotoBytes,
   Sealer,
   UserRow,
 } from './protocol'
@@ -43,6 +45,7 @@ export interface Deps {
   store: CoachingStore
   auth: AuthService
   sealer: Sealer
+  photos: PhotoBytes
   config: Config
 }
 
@@ -54,7 +57,7 @@ function cors(origin: string | null, config: Config): Record<string, string> {
   return {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Slot, X-Taken-On',
     'Access-Control-Max-Age': '600',
     Vary: 'Origin',
   }
@@ -75,7 +78,7 @@ export async function clientFor(store: CoachingStore, actor: UserRow, clientId: 
   throw notFound()
 }
 
-export async function handle(request: Request, { store, auth, sealer, config }: Deps): Promise<Response> {
+export async function handle(request: Request, { store, auth, sealer, photos, config }: Deps): Promise<Response> {
   const origin = request.headers.get('Origin')
   const headers = cors(origin, config)
   // A browser on any other website is turned away before anything else happens.
@@ -118,6 +121,7 @@ export async function handle(request: Request, { store, auth, sealer, config }: 
         consent: (await consentOk(store, file, consentVersion)) && consent ? { version: consent.version, photos: consent.photos } : null,
         intakeDone: (await store.getIntake(file.id)) !== null,
         activeUntil: file.paidUntil,
+        schedule: { checkinDay: file.checkinDay, monthlyAnchor: file.monthlyAnchor, photos: Boolean(consent?.photos && consent.withdrawnAt === null) },
       }
     }
 
@@ -164,6 +168,8 @@ export async function handle(request: Request, { store, auth, sealer, config }: 
 
     /* ----- Client files, pipeline, consent, intake, notes, payments ----- */
     const filesDeps = { store, sealer, now, random, consentVersion, headers }
+    const logResponse = await handleLogs(request, path, me, { ...filesDeps, photos })
+    if (logResponse) return logResponse
     const planResponse = await handlePlans(request, path, me, filesDeps)
     if (planResponse) return planResponse
     const fileResponse = await handleFiles(request, path, me, filesDeps)

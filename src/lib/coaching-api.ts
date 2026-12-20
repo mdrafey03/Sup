@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ClientSummary, FileDetail, FileSummary, InviteCreated, InviteSummary, MeResponse, MyPlans, NoteView, NutritionPlan, PaymentView, PlanKind, PublishedPlan, Stage, TrainingPlan } from '../../coaching-worker/src/protocol'
+import type { CheckinData, CheckinView, ClientSummary, DailyLogData, FileDetail, FileSummary, InviteCreated, InviteSummary, MeResponse, MyPlans, NoteView, NutritionPlan, PaymentView, PhotoSlot, PhotoView, PlanKind, PublishedPlan, Stage, TestView, TrainingPlan } from '../../coaching-worker/src/protocol'
 export { CONSENT_VERSION } from '../../coaching-worker/src/files'
 export { STAGES, WEEKDAYS } from '../../coaching-worker/src/protocol'
 
@@ -12,6 +12,7 @@ export { STAGES, WEEKDAYS } from '../../coaching-worker/src/protocol'
 export const COACHING = import.meta.env.VITE_COACHING === '1'
 const BASE = (import.meta.env.VITE_COACHING_API ?? '').replace(/\/$/, '')
 
+export type { CheckinData, CheckinView, DailyLogData, PhotoSlot, PhotoView, TestView }
 export type { ClientSummary, FileDetail, FileSummary, InviteCreated, InviteSummary, MeResponse, MyPlans, NoteView, NutritionPlan, PaymentView, PlanKind, PublishedPlan, Stage, TrainingPlan }
 
 export interface PlanTemplate {
@@ -99,6 +100,45 @@ export const coachingApi = {
   addTemplate: (kind: PlanKind, name: string, data: unknown) => request<{ id: string }>('POST', '/v1/templates', { kind, name, data }),
   deleteTemplate: (id: string) => request<null>('DELETE', `/v1/templates/${encodeURIComponent(id)}`),
   myPlans: () => request<MyPlans>('GET', '/v1/me/plans'),
+
+  /* Logs, check-ins, photos, tests */
+  myLogs: (from: string, to: string) => request<{ date: string; updatedAt: number; data: DailyLogData }[]>('GET', `/v1/me/logs?from=${from}&to=${to}`),
+  saveLog: (date: string, data: DailyLogData) => request<{ ok: true }>('PUT', `/v1/me/logs/${date}`, { data }),
+  myCheckins: () => request<CheckinView[]>('GET', '/v1/me/checkins'),
+  sendCheckin: (kind: 'weekly' | 'monthly', periodStart: string, data: CheckinData) => request<{ ok: true }>('POST', '/v1/me/checkins', { kind, periodStart, data }),
+  myPhotos: () => request<PhotoView[]>('GET', '/v1/me/photos'),
+  uploadPhoto: (slot: PhotoSlot, takenOn: string, blob: Blob) => upload<PhotoView>('/v1/me/photos', blob, { 'X-Slot': slot, 'X-Taken-On': takenOn }),
+  myTests: () => request<TestView[]>('GET', '/v1/me/tests'),
+  fileLogs: (id: string, from: string, to: string) => request<{ date: string; updatedAt: number; data: DailyLogData }[]>('GET', `/v1/files/${encodeURIComponent(id)}/logs?from=${from}&to=${to}`),
+  fileCheckins: (id: string) => request<CheckinView[]>('GET', `/v1/files/${encodeURIComponent(id)}/checkins`),
+  filePhotos: (id: string) => request<PhotoView[]>('GET', `/v1/files/${encodeURIComponent(id)}/photos`),
+  fileTests: (id: string) => request<TestView[]>('GET', `/v1/files/${encodeURIComponent(id)}/tests`),
+  addTest: (id: string, date: string, results: TestView['results']) => request<TestView>('POST', `/v1/files/${encodeURIComponent(id)}/tests`, { date, results }),
+  deleteTest: (id: string, testId: string) => request<null>('DELETE', `/v1/files/${encodeURIComponent(id)}/tests/${encodeURIComponent(testId)}`),
+  setSchedule: (id: string, checkinDay: number, monthlyAnchor: string | null) => request<{ checkinDay: number }>('POST', `/v1/files/${encodeURIComponent(id)}/schedule`, { checkinDay, monthlyAnchor }),
+  /** A photo as a local object URL (the request carries the login, so <img src> can't). */
+  photoUrl: async (photoId: string) => URL.createObjectURL(await download(`/v1/photos/${encodeURIComponent(photoId)}`)),
+}
+
+async function upload<T>(path: string, blob: Blob, extra: Record<string, string>): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(`${BASE}${path}`, { method: 'POST', headers: { Authorization: `Bearer ${await token()}`, 'Content-Type': blob.type, ...extra }, body: blob })
+  } catch (error) {
+    if (error instanceof CoachingApiError) throw error
+    throw new CoachingApiError(0, 'offline')
+  }
+  const data: unknown = await res.json().catch(() => null)
+  if (!res.ok) throw new CoachingApiError(res.status, (data as { error?: string } | null)?.error ?? 'server')
+  return data as T
+}
+
+async function download(path: string): Promise<Blob> {
+  const res = await fetch(`${BASE}${path}`, { headers: { Authorization: `Bearer ${await token()}` } }).catch(() => {
+    throw new CoachingApiError(0, 'offline')
+  })
+  if (!res.ok) throw new CoachingApiError(res.status, 'server')
+  return res.blob()
 }
 
 /** Plain-language messages for the server's answers. */
@@ -115,6 +155,8 @@ export function coachingErrorMessage(error: unknown) {
       consent_outdated: 'The consent wording has changed. Please read and agree again.',
       too_large: 'That’s too much text. Please shorten it.',
       no_draft: 'Save a draft first, then publish.',
+      log_locked: 'Only today and yesterday can be changed.',
+      photo_consent_required: 'Photos are off: you didn’t allow photos in your consent.',
       no_access: 'This account doesn’t have access yet.',
       bad_request: 'Please check the details and try again.',
     }[code] ?? 'Something went wrong. Please try again.'

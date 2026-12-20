@@ -1,6 +1,6 @@
 import { createClerkClient, verifyToken } from '@clerk/backend'
 import { handle } from './handler'
-import type { AuditRow, AuthService, CoachingStore, ConsentRow, FileRow, InviteRow, NoteRow, PaymentRow, PlanVersionRow, Sealer, StageEventRow, TemplateRow, UserRow } from './protocol'
+import type { AuditRow, AuthService, CheckinRow, CoachingStore, ConsentRow, FileRow, InviteRow, NoteRow, PaymentRow, PhotoBytes, PhotoRow, PlanVersionRow, Sealer, StageEventRow, TemplateRow, TestRow, UserRow } from './protocol'
 import { aesSealer } from './seal'
 
 interface Env {
@@ -17,6 +17,8 @@ interface Env {
   CLERK_JWT_KEY?: string
   /** 32-byte base64 key that seals intake answers and notes: a Worker secret. */
   SEAL_KEY: string
+  /** Sealed progress photos (KV: free, no card needed). */
+  COACH_PHOTOS: KVNamespace
 }
 
 const list = (v: string) =>
@@ -169,6 +171,8 @@ function d1Store(db: D1Database): CoachingStore {
         doctorFlag: 'doctor_flag',
         paidUntil: 'paid_until',
         endedAt: 'ended_at',
+        checkinDay: 'checkin_day',
+        monthlyAnchor: 'monthly_anchor',
       }
       const entries = Object.entries(patch).filter(([k, v]) => columns[k] && v !== undefined)
       if (!entries.length) return
@@ -294,8 +298,73 @@ function d1Store(db: D1Database): CoachingStore {
     async deleteTemplate(id) {
       await db.prepare('DELETE FROM plan_templates WHERE id = ?').bind(id).run()
     },
+
+    /* ----- Logs, check-ins, photos, tests ----- */
+    async getLog(fileId, date) {
+      const r = await db.prepare('SELECT sealed, updated_at FROM daily_logs WHERE file_id = ? AND date = ?').bind(fileId, date).first<{ sealed: string; updated_at: number }>()
+      return r ? { sealed: r.sealed, updatedAt: r.updated_at } : null
+    },
+    async putLog(fileId, date, sealed, at) {
+      await db
+        .prepare('INSERT INTO daily_logs (file_id, date, sealed, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (file_id, date) DO UPDATE SET sealed = excluded.sealed, updated_at = excluded.updated_at')
+        .bind(fileId, date, sealed, at)
+        .run()
+    },
+    async listLogs(fileId, from, to) {
+      const { results } = await db.prepare('SELECT date, sealed, updated_at FROM daily_logs WHERE file_id = ? AND date BETWEEN ? AND ? ORDER BY date').bind(fileId, from, to).all<{ date: string; sealed: string; updated_at: number }>()
+      return results.map((r) => ({ date: r.date, sealed: r.sealed, updatedAt: r.updated_at }))
+    },
+    async upsertCheckin(c: CheckinRow) {
+      await db
+        .prepare('INSERT INTO checkins (id, file_id, kind, period_start, sealed, submitted_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (file_id, kind, period_start) DO UPDATE SET sealed = excluded.sealed, submitted_at = excluded.submitted_at')
+        .bind(c.id, c.fileId, c.kind, c.periodStart, c.sealed, c.submittedAt)
+        .run()
+    },
+    async listCheckins(fileId) {
+      const { results } = await db.prepare('SELECT * FROM checkins WHERE file_id = ? ORDER BY submitted_at DESC').bind(fileId).all<Record<string, string | number>>()
+      return results.map((r) => ({ id: r.id as string, fileId: r.file_id as string, kind: r.kind as CheckinRow['kind'], periodStart: r.period_start as string, sealed: r.sealed as string, submittedAt: r.submitted_at as number }))
+    },
+    async addPhoto(p: PhotoRow) {
+      await db
+        .prepare('INSERT INTO photos (id, file_id, slot, taken_on, content_type, size, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .bind(p.id, p.fileId, p.slot, p.takenOn, p.contentType, p.size, p.createdAt)
+        .run()
+    },
+    async listPhotos(fileId) {
+      const { results } = await db.prepare('SELECT * FROM photos WHERE file_id = ? ORDER BY taken_on DESC, created_at DESC').bind(fileId).all<Record<string, string | number>>()
+      return results.map(photo)
+    },
+    async getPhoto(id) {
+      const r = await db.prepare('SELECT * FROM photos WHERE id = ?').bind(id).first<Record<string, string | number>>()
+      return r ? photo(r) : null
+    },
+    async addTest(t: TestRow) {
+      await db.prepare('INSERT INTO fitness_tests (id, file_id, date, data, created_at, author_id) VALUES (?, ?, ?, ?, ?, ?)').bind(t.id, t.fileId, t.date, t.data, t.createdAt, t.authorId).run()
+    },
+    async listTests(fileId) {
+      const { results } = await db.prepare('SELECT * FROM fitness_tests WHERE file_id = ? ORDER BY date').bind(fileId).all<Record<string, string | number>>()
+      return results.map((r) => ({ id: r.id as string, fileId: r.file_id as string, date: r.date as string, data: r.data as string, createdAt: r.created_at as number, authorId: r.author_id as string }))
+    },
+    async deleteTest(id) {
+      await db.prepare('DELETE FROM fitness_tests WHERE id = ?').bind(id).run()
+    },
   }
 }
+
+const photo = (r: Record<string, string | number>): PhotoRow => ({
+  id: r.id as string,
+  fileId: r.file_id as string,
+  slot: r.slot as PhotoRow['slot'],
+  takenOn: r.taken_on as string,
+  contentType: r.content_type as string,
+  size: r.size as number,
+  createdAt: r.created_at as number,
+})
+
+const kvPhotos = (kv: KVNamespace): PhotoBytes => ({
+  put: (id, sealed) => kv.put(`photo:${id}`, sealed),
+  get: (id) => kv.get(`photo:${id}`),
+})
 
 const template = (r: Record<string, string | number>): TemplateRow => ({
   id: r.id as string,
@@ -320,6 +389,8 @@ interface FileDb {
   paid_until: string | null
   created_at: number
   ended_at: number | null
+  checkin_day: number
+  monthly_anchor: string | null
 }
 
 const file = (r: FileDb): FileRow => ({
@@ -336,6 +407,8 @@ const file = (r: FileDb): FileRow => ({
   paidUntil: r.paid_until,
   createdAt: r.created_at,
   endedAt: r.ended_at,
+  checkinDay: r.checkin_day ?? 0,
+  monthlyAnchor: r.monthly_anchor ?? null,
 })
 
 // Made once per Worker instance, then reused.
@@ -349,6 +422,7 @@ export default {
       store: d1Store(env.DB),
       auth: clerkAuth(env, allowedOrigins),
       sealer: await sealerPromise,
+      photos: kvPhotos(env.COACH_PHOTOS),
       config: { allowedOrigins, ownerIds: list(env.OWNER_IDS), ownerName: env.OWNER_NAME, appUrl: env.APP_URL.replace(/\/$/, '') },
     })
   },

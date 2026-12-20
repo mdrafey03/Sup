@@ -62,6 +62,8 @@ export async function summary(store: CoachingStore, file: FileRow, version: stri
     consentGiven: await consentOk(store, file, version),
     intakeDone: (await store.getIntake(file.id)) !== null,
     createdAt: file.createdAt,
+    checkinDay: file.checkinDay,
+    monthlyAnchor: file.monthlyAnchor,
   }
 }
 
@@ -99,6 +101,8 @@ export async function createFile(store: CoachingStore, coach: UserRow, input: { 
     paidUntil: null,
     createdAt: at,
     endedAt: null,
+    checkinDay: 0,
+    monthlyAnchor: null,
   }
   await store.createFile(file)
   await store.addStageEvent({ fileId: id, from: null, to: stage, at, note: input.note, actorId: coach.id })

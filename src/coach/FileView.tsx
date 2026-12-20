@@ -21,12 +21,13 @@ import {
   type Stage,
 } from '@/lib/coaching-api'
 import { cn } from '@/lib/utils'
+import { LogsTab, TestsTab } from './ClientLogs'
 import { NutritionBuilder, TrainingBuilder } from './PlanBuilders'
 import { FileBadges, STAGE_LABEL } from './Pipeline'
 
 /** One client's file: stage and invite, intake, private notes and payments. */
 
-type Tab = 'overview' | 'intake' | 'training' | 'nutrition' | 'notes' | 'payments'
+type Tab = 'overview' | 'intake' | 'training' | 'nutrition' | 'logs' | 'tests' | 'notes' | 'payments'
 const when = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 const en = (k: Parameters<typeof translate>[1]) => translate('en', k)
 
@@ -395,6 +396,8 @@ export function FileView() {
             { value: 'intake', label: 'Intake' },
             { value: 'training', label: 'Training' },
             { value: 'nutrition', label: 'Nutrition' },
+            { value: 'logs', label: 'Logs' },
+            { value: 'tests', label: 'Fitness tests' },
             { value: 'notes', label: 'Notes' },
             { value: 'payments', label: 'Payments' },
           ]}
@@ -404,6 +407,8 @@ export function FileView() {
       {tab === 'intake' && <IntakeTab file={file} />}
       {tab === 'training' && <TrainingBuilder file={file} />}
       {tab === 'nutrition' && <NutritionBuilder file={file} />}
+      {tab === 'logs' && <LogsTab file={file} />}
+      {tab === 'tests' && <TestsTab file={file} />}
       {tab === 'notes' && <NotesTab file={file} />}
       {tab === 'payments' && <PaymentsTab file={file} reload={reload} />}
     </>

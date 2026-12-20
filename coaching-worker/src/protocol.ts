@@ -82,6 +82,120 @@ export interface CoachingStore {
   getTemplate(id: string): Promise<TemplateRow | null>
   addTemplate(row: TemplateRow): Promise<void>
   deleteTemplate(id: string): Promise<void>
+
+  /* Logs, check-ins, photos, tests (step 5) */
+  getLog(fileId: string, date: string): Promise<{ sealed: string; updatedAt: number } | null>
+  putLog(fileId: string, date: string, sealed: string, at: number): Promise<void>
+  listLogs(fileId: string, from: string, to: string): Promise<{ date: string; sealed: string; updatedAt: number }[]>
+  upsertCheckin(row: CheckinRow): Promise<void>
+  listCheckins(fileId: string): Promise<CheckinRow[]>
+  addPhoto(row: PhotoRow): Promise<void>
+  listPhotos(fileId: string): Promise<PhotoRow[]>
+  getPhoto(id: string): Promise<PhotoRow | null>
+  addTest(row: TestRow): Promise<void>
+  listTests(fileId: string): Promise<TestRow[]>
+  deleteTest(id: string): Promise<void>
+}
+
+/** Where sealed photo bytes live (KV in production, a Map in tests). */
+export interface PhotoBytes {
+  put(id: string, sealed: string): Promise<void>
+  get(id: string): Promise<string | null>
+}
+
+export function memoryPhotoBytes(): PhotoBytes & { raw: Map<string, string> } {
+  const raw = new Map<string, string>()
+  return {
+    raw,
+    async put(id, sealed) {
+      raw.set(id, sealed)
+    },
+    async get(id) {
+      return raw.get(id) ?? null
+    },
+  }
+}
+
+/* ---------- Logs, check-ins, photos, tests (step 5) ---------- */
+
+export interface CheckinRow {
+  id: string
+  fileId: string
+  kind: 'weekly' | 'monthly'
+  periodStart: string
+  sealed: string
+  submittedAt: number
+}
+
+export const PHOTO_SLOTS = ['front', 'side', 'back', 'face'] as const
+export type PhotoSlot = (typeof PHOTO_SLOTS)[number]
+
+export interface PhotoRow {
+  id: string
+  fileId: string
+  slot: PhotoSlot
+  takenOn: string
+  contentType: string
+  size: number
+  createdAt: number
+}
+
+export interface TestRow {
+  id: string
+  fileId: string
+  date: string
+  /** JSON list of { name, result, unit }. */
+  data: string
+  createdAt: number
+  authorId: string
+}
+
+/** One day of a client's log. Everything is optional: they fill in what they can. */
+export interface DailyLogData {
+  weight?: string
+  sleep?: string
+  ratings?: Partial<Record<'energy' | 'sleepQuality' | 'soreness' | 'stress', number>>
+  training?: {
+    /** true = "Done as planned"; false = skipped; absent = not said. */
+    done?: boolean
+    /** Per plan exercise id: the sets done. */
+    sets?: Record<string, { w: string; r: string }[]>
+    minutes?: string
+    intensity?: number
+  }
+  food?: Record<string, { option?: string; other?: string; kcal?: string; protein?: string }>
+  water?: string
+  steps?: string
+  note?: string
+}
+
+export interface CheckinData {
+  win?: string
+  obstacle?: string
+  focus?: string
+  rating?: number
+  questions?: string
+  measurements?: Partial<Record<'waist' | 'chest' | 'hips' | 'arms' | 'thighs' | 'bodyFat', string>>
+  /** Photo ids sent with this check-in. */
+  photos?: Partial<Record<PhotoSlot, string>>
+  /** Numbers worked out by the app from the logs, attached at submit time. */
+  summary?: Record<string, string | number | null>
+}
+
+export interface CheckinView {
+  id: string
+  kind: 'weekly' | 'monthly'
+  periodStart: string
+  submittedAt: number
+  data: CheckinData
+}
+
+export type PhotoView = Omit<PhotoRow, 'fileId'>
+
+export interface TestView {
+  id: string
+  date: string
+  results: { name: string; result: string; unit: string }[]
 }
 
 /* ---------- Plans (step 4) ---------- */
@@ -186,6 +300,7 @@ export interface MyPlans {
   history: { kind: PlanKind; version: number; note: string; publishedAt: number }[]
 }
 
+
 /* ---------- Client files (step 3) ---------- */
 
 export const STAGES = ['enquiry', 'counseling', 'payment', 'fitness_test', 'active', 'paused', 'ended'] as const
@@ -208,6 +323,10 @@ export interface FileRow {
   paidUntil: string | null
   createdAt: number
   endedAt: number | null
+  /** Weekly check-in weekday, 0 = Sunday. */
+  checkinDay: number
+  /** YYYY-MM-DD the 4-week monthly check-ins count from; null = plan start or file start. */
+  monthlyAnchor: string | null
 }
 
 export interface StageEventRow {
@@ -288,6 +407,8 @@ export interface MeResponse {
   intakeDone?: boolean
   /** For clients: last paid day, YYYY-MM-DD. */
   activeUntil?: string | null
+  /** For clients: when check-ins are due. */
+  schedule?: { checkinDay: number; monthlyAnchor: string | null; photos: boolean }
 }
 
 export interface FileSummary {
@@ -304,6 +425,8 @@ export interface FileSummary {
   consentGiven: boolean
   intakeDone: boolean
   createdAt: number
+  checkinDay: number
+  monthlyAnchor: string | null
 }
 
 export interface FileDetail extends FileSummary {
@@ -342,7 +465,10 @@ export interface InviteCreated extends InviteSummary {
 
 /* ---------- In-memory store for tests ---------- */
 
-export function memoryCoachingStore(): CoachingStore & { auditLog: AuditRow[]; raw: { intakes: Map<string, { sealed: string; updatedAt: number }>; notes: NoteRow[] } } {
+export function memoryCoachingStore(): CoachingStore & {
+  auditLog: AuditRow[]
+  raw: { intakes: Map<string, { sealed: string; updatedAt: number }>; notes: NoteRow[]; logs: Map<string, { date: string; sealed: string; updatedAt: number; fileId: string }>; checkins: CheckinRow[] }
+} {
   const users = new Map<string, UserRow>()
   const invites = new Map<string, InviteRow>()
   const auditLog: AuditRow[] = []
@@ -355,10 +481,14 @@ export function memoryCoachingStore(): CoachingStore & { auditLog: AuditRow[]; r
   const drafts = new Map<string, { data: string; updatedAt: number }>()
   const versions: PlanVersionRow[] = []
   const templates = new Map<string, TemplateRow>()
+  const logs = new Map<string, { date: string; sealed: string; updatedAt: number; fileId: string }>()
+  const checkins: CheckinRow[] = []
+  const photos: PhotoRow[] = []
+  const tests: TestRow[] = []
   const copy = <T>(v: T | undefined) => (v ? { ...v } : null)
   return {
     auditLog,
-    raw: { intakes, notes },
+    raw: { intakes, notes, logs, checkins },
     async getUser(id) {
       return copy(users.get(id))
     },
@@ -471,6 +601,46 @@ export function memoryCoachingStore(): CoachingStore & { auditLog: AuditRow[]; r
     },
     async deleteTemplate(id) {
       templates.delete(id)
+    },
+    async getLog(fileId, date) {
+      const l = logs.get(`${fileId}:${date}`)
+      return l ? { sealed: l.sealed, updatedAt: l.updatedAt } : null
+    },
+    async putLog(fileId, date, sealed, at) {
+      logs.set(`${fileId}:${date}`, { fileId, date, sealed, updatedAt: at })
+    },
+    async listLogs(fileId, from, to) {
+      return [...logs.values()]
+        .filter((l) => l.fileId === fileId && l.date >= from && l.date <= to)
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .map((l) => ({ date: l.date, sealed: l.sealed, updatedAt: l.updatedAt }))
+    },
+    async upsertCheckin(row) {
+      const i = checkins.findIndex((c) => c.fileId === row.fileId && c.kind === row.kind && c.periodStart === row.periodStart)
+      if (i >= 0) checkins[i] = { ...row, id: checkins[i].id }
+      else checkins.push({ ...row })
+    },
+    async listCheckins(fileId) {
+      return checkins.filter((c) => c.fileId === fileId).map((c) => ({ ...c }))
+    },
+    async addPhoto(row) {
+      photos.push({ ...row })
+    },
+    async listPhotos(fileId) {
+      return photos.filter((p) => p.fileId === fileId).map((p) => ({ ...p }))
+    },
+    async getPhoto(id) {
+      return copy(photos.find((p) => p.id === id))
+    },
+    async addTest(row) {
+      tests.push({ ...row })
+    },
+    async listTests(fileId) {
+      return tests.filter((t) => t.fileId === fileId).map((t) => ({ ...t }))
+    },
+    async deleteTest(id) {
+      const i = tests.findIndex((t) => t.id === id)
+      if (i >= 0) tests.splice(i, 1)
     },
   }
 }

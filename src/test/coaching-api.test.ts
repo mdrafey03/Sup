@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { handle, type Config } from '../../coaching-worker/src/handler'
-import { memoryCoachingStore, type AuthService, type ClientSummary, type InviteCreated, type MeResponse, type Sealer } from '../../coaching-worker/src/protocol'
+import { memoryCoachingStore, memoryPhotoBytes, type AuthService, type ClientSummary, type InviteCreated, type MeResponse, type Sealer } from '../../coaching-worker/src/protocol'
 import { aesSealer, newSealKey } from '../../coaching-worker/src/seal'
 
 /**
@@ -32,9 +32,11 @@ let store: ReturnType<typeof memoryCoachingStore>
 let clock: number
 let config: Config
 let sealer: Sealer
+let photos: ReturnType<typeof memoryPhotoBytes>
 
 beforeEach(async () => {
   sealer = await aesSealer(newSealKey())
+  photos = memoryPhotoBytes()
   store = memoryCoachingStore()
   clock = Date.UTC(2027, 0, 5)
   config = { allowedOrigins: [APP], ownerIds: [people.coach.id, people.coach2.id], ownerName: 'Coach Rafey', appUrl: APP, now: () => clock }
@@ -45,7 +47,7 @@ async function call(who: Who | null, method: string, path: string, body?: unknow
   if (who) headers.Authorization = `Bearer ${people[who].token}`
   if (origin) headers.Origin = origin
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  const res = await handle(new Request(`https://api.test${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), { store, auth, sealer, config })
+  const res = await handle(new Request(`https://api.test${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), { store, auth, sealer, photos, config })
   const text = await res.text()
   return { status: res.status, body: text ? JSON.parse(text) : null }
 }
@@ -81,7 +83,7 @@ describe('who am I', () => {
 
   it('refuses signed-out and forged logins, and other websites', async () => {
     expect((await call(null, 'GET', '/v1/me')).status).toBe(401)
-    const forged = await handle(new Request('https://api.test/v1/me', { headers: { Authorization: 'Bearer forged', Origin: APP } }), { store, auth, sealer, config })
+    const forged = await handle(new Request('https://api.test/v1/me', { headers: { Authorization: 'Bearer forged', Origin: APP } }), { store, auth, sealer, photos, config })
     expect(forged.status).toBe(401)
     expect((await call('coach', 'GET', '/v1/me', undefined, 'https://evil.example')).status).toBe(403)
   })
@@ -195,7 +197,7 @@ describe('request hygiene', () => {
   })
 
   it('answers the browser’s pre-flight for our site only', async () => {
-    const ok = await handle(new Request('https://api.test/v1/me', { method: 'OPTIONS', headers: { Origin: APP } }), { store, auth, sealer, config })
+    const ok = await handle(new Request('https://api.test/v1/me', { method: 'OPTIONS', headers: { Origin: APP } }), { store, auth, sealer, photos, config })
     expect(ok.status).toBe(204)
     expect(ok.headers.get('Access-Control-Allow-Origin')).toBe(APP)
   })
@@ -456,5 +458,124 @@ describe('plans stay private', () => {
   it('rejects an oversized plan', async () => {
     const id = await clientWithConsent('aman', 'Aman', 'aman@example.com')
     expect((await call('coach', 'PUT', `/v1/files/${id}/plans/training/draft`, { data: { note: 'x'.repeat(70000) } })).status).toBe(413)
+  })
+})
+
+/* ---------- Step 5: logs, check-ins, photos, tests ---------- */
+
+const day = (offset = 0) => new Date(clock + offset * 86_400_000).toISOString().slice(0, 10)
+const LOG = { weight: '70.2', sleep: '7', ratings: { energy: 7 }, training: { done: true, minutes: '60', intensity: 7 }, water: '2.5', steps: '9000' }
+
+async function rawCall(who: Who, method: string, path: string, body: BodyInit, extra: Record<string, string>) {
+  const res = await handle(
+    new Request(`https://api.test${path}`, { method, headers: { Authorization: `Bearer ${people[who].token}`, Origin: APP, ...extra }, body }),
+    { store, auth, sealer, photos, config },
+  )
+  return { status: res.status, bytes: new Uint8Array(await res.arrayBuffer()), type: res.headers.get('Content-Type') }
+}
+
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5, 6, 7, 8])
+const uploadPhoto = (who: Who, slot = 'front') => rawCall(who, 'POST', '/v1/me/photos', JPEG, { 'Content-Type': 'image/jpeg', 'X-Slot': slot, 'X-Taken-On': day() })
+
+describe('daily logs', () => {
+  it('the client logs today, the coach reads it, and it is stored sealed', async () => {
+    const id = await clientWithConsent('aman', 'Aman', 'aman@example.com')
+    expect((await call('aman', 'PUT', `/v1/me/logs/${day()}`, { data: LOG })).status).toBe(200)
+    const mine = (await call('aman', 'GET', `/v1/me/logs?from=${day(-6)}&to=${day()}`)).body
+    expect(mine).toEqual([expect.objectContaining({ date: day(), data: LOG })])
+    const seen = (await call('coach', 'GET', `/v1/files/${id}/logs?from=${day(-6)}&to=${day()}`)).body
+    expect(seen[0].data.weight).toBe('70.2')
+    expect([...store.raw.logs.values()][0].sealed).not.toContain('70.2')
+    expect(store.auditLog.some((a) => a.action === 'viewed_logs' && a.subjectId === id)).toBe(true)
+  })
+
+  it('yesterday can be fixed, older days are locked', async () => {
+    await clientWithConsent('aman', 'Aman', 'aman@example.com')
+    expect((await call('aman', 'PUT', `/v1/me/logs/${day(-1)}`, { data: LOG })).status).toBe(200)
+    expect((await call('aman', 'PUT', `/v1/me/logs/${day(-5)}`, { data: LOG })).status).toBe(403)
+    expect((await call('aman', 'PUT', `/v1/me/logs/${day(+5)}`, { data: LOG })).status).toBe(403)
+  })
+
+  it('no logs without consent, and nobody else can read them', async () => {
+    const amanFile = await fileWithClient('aman', 'Aman', 'aman@example.com')
+    expect((await call('aman', 'PUT', `/v1/me/logs/${day()}`, { data: LOG })).status).toBe(403)
+    await call('aman', 'POST', '/v1/me/consent', CONSENT)
+    await call('aman', 'PUT', `/v1/me/logs/${day()}`, { data: LOG })
+    await clientWithConsent('bina', 'Bina', 'bina@example.com')
+    expect((await call('bina', 'GET', `/v1/me/logs?from=${day(-6)}&to=${day()}`)).body).toEqual([])
+    expect((await call('bina', 'GET', `/v1/files/${amanFile}/logs`)).status).toBe(404)
+    expect((await call('coach2', 'GET', `/v1/files/${amanFile}/logs`)).status).toBe(404)
+  })
+})
+
+describe('check-ins', () => {
+  it('weekly and monthly check-ins are kept apart, and a resubmit updates the same one', async () => {
+    const id = await clientWithConsent('aman', 'Aman', 'aman@example.com')
+    await call('aman', 'POST', '/v1/me/checkins', { kind: 'weekly', periodStart: day(-6), data: { win: 'Hit protein', rating: 7 } })
+    await call('aman', 'POST', '/v1/me/checkins', { kind: 'weekly', periodStart: day(-6), data: { win: 'Hit protein daily', rating: 8 } })
+    await call('aman', 'POST', '/v1/me/checkins', { kind: 'monthly', periodStart: day(-27), data: { win: 'Down 2 kg', summary: { weightChange: -2 } } })
+    const list = (await call('coach', 'GET', `/v1/files/${id}/checkins`)).body as { kind: string; data: { win: string } }[]
+    expect(list.map((c) => `${c.kind}:${c.data.win}`).sort()).toEqual(['monthly:Down 2 kg', 'weekly:Hit protein daily'])
+    expect(store.raw.checkins.every((c) => !c.sealed.includes('protein'))).toBe(true)
+  })
+
+  it('another client or coach can’t see them', async () => {
+    const id = await clientWithConsent('aman', 'Aman', 'aman@example.com')
+    await call('aman', 'POST', '/v1/me/checkins', { kind: 'weekly', periodStart: day(-6), data: { win: 'x' } })
+    await clientWithConsent('bina', 'Bina', 'bina@example.com')
+    expect((await call('bina', 'GET', '/v1/me/checkins')).body).toEqual([])
+    expect((await call('coach2', 'GET', `/v1/files/${id}/checkins`)).status).toBe(404)
+  })
+})
+
+describe('progress photos', () => {
+  it('need photo consent to upload', async () => {
+    await clientWithConsent('aman', 'Aman', 'aman@example.com') // photos: false
+    expect((await uploadPhoto('aman')).status).toBe(403)
+  })
+
+  it('are stored sealed and shown only to the client and their coach', async () => {
+    const id = await fileWithClient('aman', 'Aman', 'aman@example.com')
+    await call('aman', 'POST', '/v1/me/consent', { ...CONSENT, photos: true })
+    const up = await uploadPhoto('aman', 'side')
+    expect(up.status).toBe(201)
+    const photoId = JSON.parse(new TextDecoder().decode(up.bytes)).id
+    expect([...photos.raw.values()][0]).toMatch(/^v1:/)
+    const own = await rawCall('aman', 'GET', `/v1/photos/${photoId}`, null as unknown as BodyInit, {})
+    expect([own.status, own.type, [...own.bytes]]).toEqual([200, 'image/jpeg', [...JPEG]])
+    expect((await rawCall('coach', 'GET', `/v1/photos/${photoId}`, null as unknown as BodyInit, {})).status).toBe(200)
+    expect(store.auditLog.some((a) => a.action === 'viewed_photo' && a.subjectId === id)).toBe(true)
+    await clientWithConsent('bina', 'Bina', 'bina@example.com')
+    expect((await rawCall('bina', 'GET', `/v1/photos/${photoId}`, null as unknown as BodyInit, {})).status).toBe(404)
+    expect((await rawCall('coach2', 'GET', `/v1/photos/${photoId}`, null as unknown as BodyInit, {})).status).toBe(404)
+  })
+
+  it('stop showing once consent is withdrawn, and reject non-images', async () => {
+    await fileWithClient('aman', 'Aman', 'aman@example.com')
+    await call('aman', 'POST', '/v1/me/consent', { ...CONSENT, photos: true })
+    const up = await uploadPhoto('aman')
+    const photoId = JSON.parse(new TextDecoder().decode(up.bytes)).id
+    expect((await rawCall('aman', 'POST', '/v1/me/photos', 'hello', { 'Content-Type': 'text/plain', 'X-Slot': 'front' })).status).toBe(400)
+    await call('aman', 'POST', '/v1/me/consent/withdraw')
+    expect((await rawCall('coach', 'GET', `/v1/photos/${photoId}`, null as unknown as BodyInit, {})).status).toBe(403)
+  })
+})
+
+describe('fitness tests and schedule', () => {
+  it('the coach records tests; the client sees them; others can’t', async () => {
+    const id = await clientWithConsent('aman', 'Aman', 'aman@example.com')
+    const t = await call('coach', 'POST', `/v1/files/${id}/tests`, { date: day(), results: [{ name: 'Push-ups max', result: '25', unit: 'reps' }, { name: '', result: 'x' }] })
+    expect(t.status).toBe(201)
+    expect(t.body.results).toEqual([{ name: 'Push-ups max', result: '25', unit: 'reps' }])
+    expect((await call('aman', 'GET', '/v1/me/tests')).body[0].results[0].name).toBe('Push-ups max')
+    expect((await call('aman', 'POST', `/v1/files/${id}/tests`, { date: day(), results: [{ name: 'X', result: '1' }] })).status).toBe(404)
+    expect((await call('coach2', 'GET', `/v1/files/${id}/tests`)).status).toBe(404)
+  })
+
+  it('the coach sets the check-in day and monthly start; the client sees it', async () => {
+    const id = await clientWithConsent('aman', 'Aman', 'aman@example.com')
+    expect((await call('coach', 'POST', `/v1/files/${id}/schedule`, { checkinDay: 1, monthlyAnchor: '2027-01-04' })).status).toBe(200)
+    expect((await call('aman', 'GET', '/v1/me')).body.schedule).toEqual({ checkinDay: 1, monthlyAnchor: '2027-01-04', photos: false })
+    expect((await call('coach', 'POST', `/v1/files/${id}/schedule`, { checkinDay: 9 })).status).toBe(400)
   })
 })

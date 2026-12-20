@@ -1,5 +1,6 @@
-import { BedDouble, CalendarCheck, Camera, ClipboardList, Droplets, Dumbbell, House, PenLine, Scale, ShieldCheck, UserRound, Utensils, type LucideIcon } from 'lucide-react'
+import { CalendarCheck, ClipboardList, House, ShieldCheck, TrendingUp, UserRound, type LucideIcon } from 'lucide-react'
 import { motion } from 'motion/react'
+import { useEffect, useState } from 'react'
 import { useClerk, useUser } from '@clerk/react'
 import { Link, NavLink, Outlet, RouterProvider, createHashRouter } from 'react-router'
 import { BRAND } from '@/brand'
@@ -15,7 +16,12 @@ import { coachingApi, coachingErrorMessage, useSession } from '@/lib/coaching-ap
 import { ConfirmHost, confirmAction } from '@/components/shared/confirm'
 import { toast } from 'sonner'
 import { IntakePage } from './Intake'
-import { MyPlanPage } from './MyPlan'
+import { CheckInPage as ClientCheckInPage } from './CheckIn'
+import { MyPlanPage, usePlans } from './MyPlan'
+import { ProgressPage } from './Progress'
+import { TodayLog, flushLogQueue } from './TodayLog'
+import { checkinDue, isoDay } from '@/lib/checkin-summary'
+import type { TrainingPlan } from '@/lib/coaching-api'
 import { cn } from '@/lib/utils'
 
 /**
@@ -27,7 +33,7 @@ import { cn } from '@/lib/utils'
 const NAV: { to: string; key: StringKey; icon: LucideIcon }[] = [
   { to: '/', key: 'nav.today', icon: House },
   { to: '/plan', key: 'nav.plan', icon: ClipboardList },
-  { to: '/log', key: 'nav.log', icon: PenLine },
+  { to: '/progress', key: 'progress.title', icon: TrendingUp },
   { to: '/check-in', key: 'nav.checkin', icon: CalendarCheck },
   { to: '/me', key: 'nav.me', icon: UserRound },
 ]
@@ -134,6 +140,8 @@ function TodayPage() {
   const invited = useSession((s) => s.me?.name?.trim().split(/\s+/)[0])
   const name = invited || firstName(user)
   const intakeDone = useSession((s) => s.me?.intakeDone)
+  const { plans } = usePlans()
+  const hasPlan = Boolean(plans?.training || plans?.nutrition)
   return (
     <>
       <Title eyebrow={name ? t('today.greeting', { name }) : undefined}>{t('today.title')}</Title>
@@ -153,47 +161,27 @@ function TodayPage() {
           </span>
         </Link>
       )}
-      <EmptyState title={t('today.emptyTitle')} description={t('today.emptyBody')} />
+      <DueBanner />
+      {hasPlan ? <TodayLog /> : <EmptyState title={t('today.emptyTitle')} description={t('today.emptyBody')} />}
     </>
   )
 }
 
-const LOG_ITEMS: { icon: LucideIcon; title: StringKey; hint: StringKey; color: string }[] = [
-  { icon: Utensils, title: 'log.food', hint: 'log.foodHint', color: 'var(--fuel)' },
-  { icon: Dumbbell, title: 'log.training', hint: 'log.trainingHint', color: 'var(--train)' },
-  { icon: Droplets, title: 'log.water', hint: 'log.waterHint', color: 'var(--cardio)' },
-  { icon: BedDouble, title: 'log.sleep', hint: 'log.sleepHint', color: 'var(--cardio)' },
-  { icon: Scale, title: 'log.weight', hint: 'log.weightHint', color: 'var(--body)' },
-  { icon: Camera, title: 'log.photos', hint: 'log.photosHint', color: 'var(--body)' },
-]
-
-function LogPage() {
+/** "Weekly check-in due" on Today, linking to the check-in page. */
+function DueBanner() {
   const t = useT()
+  const schedule = useSession((s) => s.me?.schedule)
+  const { plans } = usePlans()
+  const [today] = useState(() => isoDay(new Date()))
+  if (!schedule) return null
+  const anchor = schedule.monthlyAnchor ?? (plans?.training?.data as TrainingPlan | undefined)?.startDate ?? null
+  const due = checkinDue(today, schedule.checkinDay, anchor)
+  if (!due) return null
   return (
-    <>
-      <Title>{t('log.title')}</Title>
-      <p className="-mt-3 mb-4 text-sm text-muted-foreground">{t('log.intro')}</p>
-      <div className="grid grid-cols-2 gap-3">
-        {LOG_ITEMS.map(({ icon: Icon, title, hint, color }) => (
-          <div key={title} className="glass flex flex-col gap-2 rounded-2xl p-4 opacity-80">
-            <Icon className="size-6" style={{ color }} aria-hidden />
-            <span className="font-display text-base font-extrabold">{t(title)}</span>
-            <span className="text-xs text-muted-foreground">{t(hint)}</span>
-            <span className="mt-1 text-[10px] font-bold tracking-wider text-muted-foreground uppercase">{t('common.soon')}</span>
-          </div>
-        ))}
-      </div>
-    </>
-  )
-}
-
-function CheckInPage() {
-  const t = useT()
-  return (
-    <>
-      <Title>{t('checkin.title')}</Title>
-      <EmptyState title={t('checkin.emptyTitle')} description={t('checkin.emptyBody')} />
-    </>
+    <Link to="/check-in" className="mb-4 flex items-center gap-3 rounded-2xl bg-brand-gradient p-4 text-primary-foreground glow">
+      <CalendarCheck className="size-6 shrink-0" aria-hidden />
+      <span className="font-display text-base font-extrabold">{t('checkin.due', { kind: t(due.kind === 'monthly' ? 'checkin.monthly' : 'checkin.weekly') })}</span>
+    </Link>
   )
 }
 
@@ -271,8 +259,9 @@ const makeRouter = () =>
     children: [
       { index: true, element: <TodayPage /> },
       { path: 'plan', element: <MyPlanPage /> },
-      { path: 'log', element: <LogPage /> },
-      { path: 'check-in', element: <CheckInPage /> },
+      { path: 'log', element: <TodayPage /> },
+      { path: 'progress', element: <ProgressPage /> },
+      { path: 'check-in', element: <ClientCheckInPage /> },
       { path: 'me', element: <MePage /> },
       { path: 'intake', element: <IntakePage /> },
       { path: '*', element: <TodayPage /> },
@@ -281,6 +270,9 @@ const makeRouter = () =>
 ])
 
 export function ClientApp() {
+  useEffect(() => {
+    void flushLogQueue()
+  }, [])
   const router = (savedRouter ??= makeRouter())
   return (
     <>
