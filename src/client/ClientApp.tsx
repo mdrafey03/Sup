@@ -19,6 +19,7 @@ import { IntakePage } from './Intake'
 import { CheckInPage as ClientCheckInPage, REPLY_SEEN } from './CheckIn'
 import { MyPlanPage, usePlans } from './MyPlan'
 import { ProgressPage } from './Progress'
+import { PrivacyPage } from './Privacy'
 import { TodayLog, flushLogQueue } from './TodayLog'
 import { checkinDue, isoDay } from '@/lib/checkin-summary'
 import type { TrainingPlan } from '@/lib/coaching-api'
@@ -227,11 +228,10 @@ function MePage() {
           </div>
         </Panel>
         <ConsentPanel />
-        <Panel>
-          <h2 className="font-display text-base font-extrabold">{t('me.dataTitle')}</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">{t('me.dataBody')}</p>
-          <p className="mt-2 text-[10px] font-bold tracking-wider text-muted-foreground uppercase">{t('common.soon')}</p>
-        </Panel>
+        <DataPanel />
+        <Link to="/privacy" className="text-center text-sm font-semibold text-primary hover:underline">
+          {t('me.privacyNotice')}
+        </Link>
         <Panel className="flex items-center justify-between gap-3">
           <span className="text-sm font-semibold">{t('lang.label')}</span>
           <LangSwitch />
@@ -248,6 +248,63 @@ function MePage() {
 }
 
 /** What they agreed to, and the one-tap way to take it back (DPDP: as easy as giving it). */
+/** Download everything, or ask the coach to delete it (Me page). */
+function DataPanel() {
+  const t = useT()
+  const lang = useLang((s) => s.lang)
+  const requested = useSession((s) => s.me?.deleteRequestedAt ?? null)
+  const refresh = useSession((s) => s.refresh)
+  const [busy, setBusy] = useState(false)
+
+  async function download() {
+    setBusy(true)
+    try {
+      const blob = await coachingApi.exportMyData()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `fit-track-my-data-${isoDay(new Date())}.json`
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      toast.success(t('me.downloaded'))
+    } catch (error) {
+      toast.error(coachingErrorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function askDelete() {
+    const ok = await confirmAction({ title: t('me.deleteConfirm'), description: t('me.deleteBody'), confirmLabel: t('me.deleteAsk') })
+    if (!ok) return
+    try {
+      await coachingApi.requestDelete()
+      await refresh()
+    } catch (error) {
+      toast.error(coachingErrorMessage(error))
+    }
+  }
+
+  const date = requested ? new Intl.DateTimeFormat(lang === 'hi' ? 'hi-IN' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(requested)) : ''
+  return (
+    <Panel>
+      <h2 className="font-display text-base font-extrabold">{t('me.dataTitle')}</h2>
+      <p className="mt-0.5 text-sm text-muted-foreground">{t('me.dataBody')}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={download} disabled={busy}>
+          {t('me.download')}
+        </Button>
+        {!requested && (
+          <Button variant="outline" size="sm" onClick={askDelete}>
+            {t('me.deleteAsk')}
+          </Button>
+        )}
+      </div>
+      {requested && <p className="mt-3 text-sm font-semibold">{t('me.deleteSent', { date })}</p>}
+    </Panel>
+  )
+}
+
 function ConsentPanel() {
   const t = useT()
   const consent = useSession((s) => s.me?.consent)
@@ -288,6 +345,7 @@ const makeRouter = () =>
       { path: 'check-in', element: <ClientCheckInPage /> },
       { path: 'me', element: <MePage /> },
       { path: 'intake', element: <IntakePage /> },
+      { path: 'privacy', element: <PrivacyPage /> },
       { path: '*', element: <TodayPage /> },
     ],
   },

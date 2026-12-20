@@ -4,6 +4,7 @@ import { BRAND } from '@/brand'
 import { ConsentScreen } from '@/client/Consent'
 import { Button } from '@/components/ui/button'
 import { clearJoinCode, coachingApi, coachingErrorMessage, pendingJoinCode, useSession } from '@/lib/coaching-api'
+import { PrivacyDisclosure } from '@/client/Privacy'
 import { useMode } from '@/lib/mode'
 
 /**
@@ -94,6 +95,7 @@ export function JoinSignUp() {
       <Button variant="ghost" size="sm" onClick={() => setHaveAccount((v) => !v)}>
         {haveAccount ? 'New here? Create an account' : 'Already have an account? Sign in'}
       </Button>
+      <PrivacyDisclosure className="glass max-w-sm rounded-2xl p-4" />
     </div>
   )
 }

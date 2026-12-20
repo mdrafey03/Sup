@@ -31,6 +31,7 @@ const STATUS_TEXT: Record<BoardRow['status'], string> = {
 }
 
 const FLAG_ICON: Record<BoardFlag['key'], string> = {
+  erase: '🗑️',
   doctor: '🩺',
   renewal: '💸',
   load: '⚡',
@@ -142,13 +143,18 @@ function ClientCard({ row, today }: { row: BoardRow; today: string }) {
 export function ClientBoard() {
   const [today] = useState(() => isoDay(new Date()))
   const [rows, setRows] = useState<BoardRow[] | null>(null)
+  const [upcoming, setUpcoming] = useState<{ fileId: string; name: string; on: number }[]>([])
   const [filter, setFilter] = useState<Filter>('all')
 
   useEffect(() => {
     let cancelled = false
     coachingApi
       .board(today)
-      .then((b) => !cancelled && setRows(b.rows))
+      .then((b) => {
+        if (cancelled) return
+        setRows(b.rows)
+        setUpcoming(b.upcomingErase)
+      })
       .catch((e: unknown) => {
         if (cancelled) return
         setRows([])
@@ -175,6 +181,21 @@ export function ClientBoard() {
 
   return (
     <section aria-label="Client board">
+      {upcoming.length > 0 && (
+        <Panel className="mb-4 border border-primary/40">
+          <p className="text-sm font-semibold">Data erased automatically soon (12 months after coaching ended)</p>
+          <ul className="mt-1 text-sm">
+            {upcoming.map((u) => (
+              <li key={u.fileId}>
+                <Link to={`/files/${u.fileId}`} className="font-semibold hover:underline">
+                  {u.name}
+                </Link>{' '}
+                · {new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(u.on))}
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatTile label="Active clients" value={String(active.length)} />
         <StatTile label="Logged today" value={String(rows.filter((r) => r.status === 'green').length)} note={`of ${active.length}`} />

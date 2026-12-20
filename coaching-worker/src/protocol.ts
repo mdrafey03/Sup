@@ -98,12 +98,21 @@ export interface CoachingStore {
   /* Step 6 */
   putReview(row: ReviewRow): Promise<void>
   listReviews(fileId: string): Promise<ReviewRow[]>
+  /* Step 7 */
+  /** Every file, all coaches: for the daily retention job only. */
+  listAllFiles(): Promise<FileRow[]>
+  /** Deletes a file's health data (intake, notes, logs, check-ins, replies, photos, tests, plans). Returns the photo ids. */
+  eraseFileData(fileId: string): Promise<string[]>
+  setUserStatus(id: string, status: ClientStatus): Promise<void>
+  /** Removes invites that were never used and expired before this time. Returns how many. */
+  deleteOldInvites(expiredBefore: number): Promise<number>
 }
 
 /** Where sealed photo bytes live (KV in production, a Map in tests). */
 export interface PhotoBytes {
   put(id: string, sealed: string): Promise<void>
   get(id: string): Promise<string | null>
+  delete(id: string): Promise<void>
 }
 
 export function memoryPhotoBytes(): PhotoBytes & { raw: Map<string, string> } {
@@ -115,6 +124,9 @@ export function memoryPhotoBytes(): PhotoBytes & { raw: Map<string, string> } {
     },
     async get(id) {
       return raw.get(id) ?? null
+    },
+    async delete(id) {
+      raw.delete(id)
     },
   }
 }
@@ -346,6 +358,10 @@ export interface FileRow {
   checkinDay: number
   /** YYYY-MM-DD the 4-week monthly check-ins count from; null = plan start or file start. */
   monthlyAnchor: string | null
+  /** When the client asked for their data to be deleted. */
+  deleteRequestedAt: number | null
+  /** When their health data was erased (on request, or after the retention period). */
+  erasedAt: number | null
 }
 
 export interface StageEventRow {
@@ -428,6 +444,8 @@ export interface MeResponse {
   activeUntil?: string | null
   /** For clients: when check-ins are due. */
   schedule?: { checkinDay: number; monthlyAnchor: string | null; photos: boolean }
+  /** For clients: when they asked for their data to be deleted, if they did. */
+  deleteRequestedAt?: number | null
 }
 
 export interface FileSummary {
@@ -446,6 +464,10 @@ export interface FileSummary {
   createdAt: number
   checkinDay: number
   monthlyAnchor: string | null
+  deleteRequestedAt: number | null
+  erasedAt: number | null
+  /** When an ended client's data will be erased automatically. */
+  eraseDueAt: number | null
 }
 
 export interface FileDetail extends FileSummary {
@@ -669,6 +691,38 @@ export function memoryCoachingStore(): CoachingStore & {
     },
     async listReviews(fileId) {
       return reviews.filter((r) => r.fileId === fileId).map((r) => ({ ...r }))
+    },
+    async listAllFiles() {
+      return [...files.values()].map((f) => ({ ...f }))
+    },
+    async eraseFileData(fileId) {
+      const drop = <T extends { fileId: string }>(list: T[]) => {
+        for (let i = list.length - 1; i >= 0; i--) if (list[i].fileId === fileId) list.splice(i, 1)
+      }
+      const photoIds = photos.filter((p) => p.fileId === fileId).map((p) => p.id)
+      intakes.delete(fileId)
+      drop(notes)
+      for (const [k, l] of logs) if (l.fileId === fileId) logs.delete(k)
+      drop(reviews)
+      drop(checkins)
+      drop(photos)
+      drop(tests)
+      drop(versions)
+      for (const k of [...drafts.keys()]) if (k.startsWith(`${fileId}:`)) drafts.delete(k)
+      return photoIds
+    },
+    async setUserStatus(id, status) {
+      const u = users.get(id)
+      if (u) u.status = status
+    },
+    async deleteOldInvites(expiredBefore) {
+      let n = 0
+      for (const [id, i] of invites) {
+        if (i.usedAt !== null || i.expiresAt >= expiredBefore) continue
+        invites.delete(id)
+        n++
+      }
+      return n
     },
   }
 }

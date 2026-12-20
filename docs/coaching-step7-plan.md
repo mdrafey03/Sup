@@ -29,12 +29,12 @@ Make the coaching app safe to run with real clients' health data, prove it with 
 - **When a client ends:** their health data is deleted **12 months** after they end (decision 3). You get a reminder a week before.
 - **Leftover invites:** expired invites and unused enquiry files are cleaned up automatically.
 
-**4. Backups**
-- **Database:** the database's own 30-day "rewind" (Cloudflare D1 Time Travel), plus a **weekly backup copy** into Cloudflare storage (R2), kept for 8 weeks.
+**4. Backups** *(built: R2 needs a payment card, so copies go to a second free KV store, COACH_BACKUPS)*
+- **Database:** the database's own 30-day "rewind" (D1 Time Travel), plus a **weekly copy of every table** (Sundays 04:00 UTC), kept 8 weeks.
 - **Backups stay encrypted:** everything sensitive is already sealed in the database, so the copies are encrypted too.
-- **Photos:** a weekly copy of the photo store.
-- **Restore drill:** I restore a backup into a fresh local database and check it opens, so we know restore actually works.
-- **The encryption key:** the one thing that must never be lost. You save it in your password manager. Without it, nobody can read the data, including us.
+- **Photos:** each photo is copied once. A copy is removed as soon as its photo is erased, so erased data never comes back from a backup.
+- **Restore:** `coaching-worker/scripts/restore.mjs` (pull → sql → photos; the steps are in the file). The drill passed on this computer: backup → restore into an empty database → same rows, same sealed values, same photo.
+- **The encryption key (SEAL_KEY):** the one thing that must never be lost. You save it in your password manager. Without it, nobody can read the data, including us.
 
 **5. Safety checks before go-live**
 - **Limits:** a cap on how fast one login can call the server, to stop abuse and runaway apps.

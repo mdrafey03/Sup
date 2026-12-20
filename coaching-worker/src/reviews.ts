@@ -2,6 +2,7 @@ import { consentOk, fileForCoach, type FilesDeps } from './files'
 import { HttpError, isDate, json, notFound, readJson, str } from './http'
 import type { CheckinData, CheckinRow, CheckinView, CoachingStore, DailyLogData, FileRow, NutritionPlan, ReviewRow, ReviewView, Sealer, TrainingPlan, UserRow } from './protocol'
 import { boardRow, sortBoard, type BoardRow } from './shared/board'
+import { eraseDueAt } from './privacy'
 
 /**
  * Step 6 routes: the coach's client board, the check-in review queue, and replies.
@@ -52,6 +53,7 @@ async function boardInput(d: FilesDeps, file: FileRow, today: string) {
     paidUntil: file.paidUntil,
     checkinDay: file.checkinDay,
     monthlyAnchor: file.monthlyAnchor,
+    deleteRequestedAt: file.deleteRequestedAt,
   }
   if (!consent) return { ...base, goal: null, logs: [], checkins: [], training: null, nutrition: null, views: [] as CheckinView[] }
   const from = iso(Date.parse(today) - 34 * DAY)
@@ -76,6 +78,7 @@ async function boardInput(d: FilesDeps, file: FileRow, today: string) {
 
 /** Files that belong on the board: joined and not ended. */
 const onBoard = (f: FileRow) => f.userId !== null && f.stage !== 'ended'
+const WEEK = 7 * DAY
 
 export interface ReviewQueueItem {
   checkinId: string
@@ -96,10 +99,15 @@ export async function handleReviews(request: Request, path: string, me: UserRow,
     // The coach's own date (India is ahead of UTC); allowed within a day of the server's.
     const asked = new URL(request.url).searchParams.get('today')
     const today = asked && isDate(asked) && Math.abs(Date.parse(asked) - Date.parse(iso(now()))) <= DAY ? asked : iso(now())
-    const files = (await store.listFiles(me.id)).filter(onBoard)
+    const all = await store.listFiles(me.id)
+    const files = all.filter(onBoard)
+    // Ended clients whose data is erased automatically within a week.
+    const upcomingErase = all
+      .map((f) => ({ fileId: f.id, name: f.name, on: eraseDueAt(f) }))
+      .filter((x): x is { fileId: string; name: string; on: number } => x.on !== null && x.on - now() <= WEEK)
     const rows: BoardRow[] = await Promise.all(files.map(async (f) => boardRow(await boardInput(d, f, today), today)))
     await store.audit({ at: now(), actorId: me.id, action: 'viewed_board', subjectId: null, detail: `${rows.length} clients` })
-    return json({ today, rows: sortBoard(rows) }, 200, headers)
+    return json({ today, rows: sortBoard(rows), upcomingErase }, 200, headers)
   }
 
   if (path === '/v1/reviews' && method === 'GET') {

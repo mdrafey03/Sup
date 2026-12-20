@@ -8,6 +8,7 @@ import { useLang, useT, type Lang } from '@/i18n'
 import type { StringKey } from '@/i18n/strings'
 import { CONSENT_VERSION, coachingApi, coachingErrorMessage, useSession } from '@/lib/coaching-api'
 import { cn } from '@/lib/utils'
+import { PrivacyDisclosure } from './Privacy'
 
 /**
  * The first thing a client sees: a plain-language notice of what is collected, why, who
@@ -91,6 +92,7 @@ export function ConsentScreen() {
               <p className="mt-1 text-sm leading-relaxed">{t(body)}</p>
             </section>
           ))}
+          <PrivacyDisclosure />
         </div>
 
         <div className="glass mt-4 grid gap-1 rounded-2xl p-2">

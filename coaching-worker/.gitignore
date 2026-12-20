@@ -1,0 +1,5 @@
+
+# Backup restores (sealed data, still private)
+restore-*/
+restore.sql
+photos.json

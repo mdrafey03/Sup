@@ -1,3 +1,4 @@
+import { eraseDueAt } from './privacy'
 import { HttpError, base64url, isDate, json, notFound, readJson, str } from './http'
 import {
   STAGES,
@@ -64,6 +65,9 @@ export async function summary(store: CoachingStore, file: FileRow, version: stri
     createdAt: file.createdAt,
     checkinDay: file.checkinDay,
     monthlyAnchor: file.monthlyAnchor,
+    deleteRequestedAt: file.deleteRequestedAt,
+    erasedAt: file.erasedAt,
+    eraseDueAt: eraseDueAt(file),
   }
 }
 
@@ -101,6 +105,8 @@ export async function createFile(store: CoachingStore, coach: UserRow, input: { 
     paidUntil: null,
     createdAt: at,
     endedAt: null,
+    deleteRequestedAt: null,
+    erasedAt: null,
     checkinDay: 0,
     monthlyAnchor: null,
   }

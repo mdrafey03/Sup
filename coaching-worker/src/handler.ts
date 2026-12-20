@@ -3,6 +3,7 @@ import { HttpError, base64url, json, notFound, readJson, sha256Hex, str } from '
 import { handleLogs } from './logs'
 import { handlePlans } from './plans'
 import { handleReviews } from './reviews'
+import { handlePrivacy } from './privacy'
 import type {
   AuthService,
   ClientSummary,
@@ -48,6 +49,8 @@ export interface Deps {
   sealer: Sealer
   photos: PhotoBytes
   config: Config
+  /** Optional per-login request cap (Cloudflare's rate-limit binding in production). */
+  limiter?: { limit(options: { key: string }): Promise<{ success: boolean }> }
 }
 
 const DAY = 24 * 60 * 60 * 1000
@@ -79,7 +82,7 @@ export async function clientFor(store: CoachingStore, actor: UserRow, clientId: 
   throw notFound()
 }
 
-export async function handle(request: Request, { store, auth, sealer, photos, config }: Deps): Promise<Response> {
+export async function handle(request: Request, { store, auth, sealer, photos, config, limiter }: Deps): Promise<Response> {
   const origin = request.headers.get('Origin')
   const headers = cors(origin, config)
   // A browser on any other website is turned away before anything else happens.
@@ -98,7 +101,14 @@ export async function handle(request: Request, { store, auth, sealer, photos, co
     const header = request.headers.get('Authorization') ?? ''
     const token = header.startsWith('Bearer ') ? header.slice(7) : ''
     const identity = token ? await auth.verify(token) : null
-    if (!identity) throw new HttpError(401, 'signed_out')
+    if (!identity) {
+      // Bad or missing tokens are capped per network address, so guessing can't flood us.
+      const ip = request.headers.get('CF-Connecting-IP')
+      if (limiter && ip && !(await limiter.limit({ key: `ip:${ip}` })).success) throw new HttpError(429, 'too_many')
+      throw new HttpError(401, 'signed_out')
+    }
+    // A cap per login, so one stuck app or stolen token can't flood the server.
+    if (limiter && !(await limiter.limit({ key: identity.userId })).success) throw new HttpError(429, 'too_many')
 
     let me = await store.getUser(identity.userId)
 
@@ -123,6 +133,7 @@ export async function handle(request: Request, { store, auth, sealer, photos, co
         intakeDone: (await store.getIntake(file.id)) !== null,
         activeUntil: file.paidUntil,
         schedule: { checkinDay: file.checkinDay, monthlyAnchor: file.monthlyAnchor, photos: Boolean(consent?.photos && consent.withdrawnAt === null) },
+        deleteRequestedAt: file.deleteRequestedAt,
       }
     }
 
@@ -169,6 +180,8 @@ export async function handle(request: Request, { store, auth, sealer, photos, co
 
     /* ----- Client files, pipeline, consent, intake, notes, payments ----- */
     const filesDeps = { store, sealer, now, random, consentVersion, headers }
+    const privacyResponse = await handlePrivacy(request, path, me, { ...filesDeps, photos })
+    if (privacyResponse) return privacyResponse
     const reviewResponse = await handleReviews(request, path, me, filesDeps)
     if (reviewResponse) return reviewResponse
     const logResponse = await handleLogs(request, path, me, { ...filesDeps, photos })

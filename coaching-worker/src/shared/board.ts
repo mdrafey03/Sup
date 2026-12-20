@@ -8,7 +8,7 @@ import { addDaysIso, dayScore, parseDay, sessionFor, type LogEntry } from './sum
  */
 
 export type BoardStatus = 'green' | 'amber' | 'red' | 'grey'
-export type FlagKey = 'doctor' | 'renewal' | 'load' | 'weight' | 'sleep' | 'strain' | 'questions' | 'note'
+export type FlagKey = 'erase' | 'doctor' | 'renewal' | 'load' | 'weight' | 'sleep' | 'strain' | 'questions' | 'note'
 
 export interface BoardFlag {
   key: FlagKey
@@ -26,6 +26,8 @@ export interface BoardInput {
   paidUntil: string | null
   checkinDay: number
   monthlyAnchor: string | null
+  /** Set when the client asked for their data to be deleted. */
+  deleteRequestedAt?: number | null
   /** From the intake: fat / muscle / strength / fitness / event. */
   goal: string | null
   /** Last 35 days of logs. */
@@ -114,6 +116,7 @@ export function boardRow(input: BoardInput, today: string): BoardRow {
 
   /* ----- Flags ----- */
   const flags: BoardFlag[] = []
+  if (input.deleteRequestedAt) flags.push({ key: 'erase', text: 'Asked to delete their data' })
   if (input.doctorFlag) flags.push({ key: 'doctor', text: 'Doctor clearance needed' })
   if (input.paidUntil) {
     const left = daysBetween(today, input.paidUntil)

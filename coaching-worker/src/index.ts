@@ -2,6 +2,8 @@ import { createClerkClient, verifyToken } from '@clerk/backend'
 import { handle } from './handler'
 import type { AuditRow, AuthService, CheckinRow, CoachingStore, ConsentRow, FileRow, InviteRow, NoteRow, PaymentRow, PhotoBytes, PhotoRow, PlanVersionRow, Sealer, StageEventRow, TemplateRow, TestRow, UserRow, ReviewRow } from './protocol'
 import { aesSealer } from './seal'
+import { TABLES, runBackup } from './backup'
+import { runMaintenance } from './privacy'
 
 interface Env {
   DB: D1Database
@@ -19,6 +21,10 @@ interface Env {
   SEAL_KEY: string
   /** Sealed progress photos (KV: free, no card needed). */
   COACH_PHOTOS: KVNamespace
+  /** Weekly backup copies (KV: free, no card needed). */
+  COACH_BACKUPS: KVNamespace
+  /** Requests per login per minute (Cloudflare rate-limit binding). */
+  LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> }
 }
 
 const list = (v: string) =>
@@ -173,6 +179,8 @@ function d1Store(db: D1Database): CoachingStore {
         endedAt: 'ended_at',
         checkinDay: 'checkin_day',
         monthlyAnchor: 'monthly_anchor',
+        deleteRequestedAt: 'delete_requested_at',
+        erasedAt: 'erased_at',
       }
       const entries = Object.entries(patch).filter(([k, v]) => columns[k] && v !== undefined)
       if (!entries.length) return
@@ -354,6 +362,27 @@ function d1Store(db: D1Database): CoachingStore {
         .bind(r.checkinId, r.fileId, r.sealed, r.reviewedAt, r.coachId)
         .run()
     },
+    async listAllFiles() {
+      const { results } = await db.prepare('SELECT * FROM client_files').all<FileDb>()
+      return results.map(file)
+    },
+    async eraseFileData(fileId) {
+      const { results } = await db.prepare('SELECT id FROM photos WHERE file_id = ?').bind(fileId).all<{ id: string }>()
+      // One batch = one transaction: all of it goes, or none of it.
+      await db.batch(
+        ['intake', 'notes', 'daily_logs', 'checkin_reviews', 'checkins', 'photos', 'fitness_tests', 'plan_drafts', 'plan_versions'].map((t) =>
+          db.prepare(`DELETE FROM ${t} WHERE file_id = ?`).bind(fileId),
+        ),
+      )
+      return results.map((r) => r.id)
+    },
+    async setUserStatus(id, status) {
+      await db.prepare('UPDATE users SET status = ? WHERE id = ?').bind(status, id).run()
+    },
+    async deleteOldInvites(expiredBefore) {
+      const r = await db.prepare('DELETE FROM invites WHERE used_at IS NULL AND expires_at < ?').bind(expiredBefore).run()
+      return r.meta.changes ?? 0
+    },
     async listReviews(fileId) {
       const { results } = await db.prepare('SELECT * FROM checkin_reviews WHERE file_id = ?').bind(fileId).all<Record<string, string | number>>()
       return results.map((r) => ({ checkinId: r.checkin_id as string, fileId: r.file_id as string, sealed: r.sealed as string, reviewedAt: r.reviewed_at as number, coachId: r.coach_id as string }))
@@ -374,6 +403,7 @@ const photo = (r: Record<string, string | number>): PhotoRow => ({
 const kvPhotos = (kv: KVNamespace): PhotoBytes => ({
   put: (id, sealed) => kv.put(`photo:${id}`, sealed),
   get: (id) => kv.get(`photo:${id}`),
+  delete: (id) => kv.delete(`photo:${id}`),
 })
 
 const template = (r: Record<string, string | number>): TemplateRow => ({
@@ -401,6 +431,8 @@ interface FileDb {
   ended_at: number | null
   checkin_day: number
   monthly_anchor: string | null
+  delete_requested_at: number | null
+  erased_at: number | null
 }
 
 const file = (r: FileDb): FileRow => ({
@@ -419,7 +451,11 @@ const file = (r: FileDb): FileRow => ({
   endedAt: r.ended_at,
   checkinDay: r.checkin_day ?? 0,
   monthlyAnchor: r.monthly_anchor ?? null,
+  deleteRequestedAt: r.delete_requested_at ?? null,
+  erasedAt: r.erased_at ?? null,
 })
+
+const BACKUP_CRON = '0 4 * * 0'
 
 // Made once per Worker instance, then reused.
 let sealerPromise: Promise<Sealer> | null = null
@@ -434,6 +470,20 @@ export default {
       sealer: await sealerPromise,
       photos: kvPhotos(env.COACH_PHOTOS),
       config: { allowedOrigins, ownerIds: list(env.OWNER_IDS), ownerName: env.OWNER_NAME, appUrl: env.APP_URL.replace(/\/$/, '') },
+      limiter: env.LIMITER,
     })
+  },
+
+  /** Daily (03:00 UTC): retention and clean-up. Sundays (04:00 UTC): the weekly backup. */
+  async scheduled(event: ScheduledController, env: Env): Promise<void> {
+    const now = Date.now()
+    if (event.cron === BACKUP_CRON) {
+      const db = { rows: async (t: string) => (TABLES.includes(t as (typeof TABLES)[number]) ? (await env.DB.prepare(`SELECT * FROM ${t}`).all<Record<string, unknown>>()).results : []) }
+      const result = await runBackup(db, env.COACH_BACKUPS, env.COACH_PHOTOS, now)
+      console.log('backup', JSON.stringify(result))
+      return
+    }
+    const result = await runMaintenance(d1Store(env.DB), kvPhotos(env.COACH_PHOTOS), now)
+    console.log('maintenance', JSON.stringify(result))
   },
 } satisfies ExportedHandler<Env>

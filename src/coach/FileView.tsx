@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { BRAND } from '@/brand'
 import { INTAKE_SECTIONS, SCREEN_QUESTIONS } from '@/client/Intake'
 import { Field, TextAreaField } from '@/components/shared/fields'
+import { confirmAction } from '@/components/shared/confirm'
 import { EmptyState, Panel } from '@/components/shared/page'
 import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
@@ -143,7 +144,59 @@ function Overview({ file, reload }: { file: FileDetail; reload: () => void }) {
           ))}
         </ol>
       </Panel>
+      <ErasePanel file={file} reload={reload} />
     </div>
+  )
+}
+
+/** The client's data: their delete request, automatic erase date, and erasing now. */
+function ErasePanel({ file, reload }: { file: FileDetail; reload: () => void }) {
+  const [confirm, setConfirm] = useState('')
+  const [busy, setBusy] = useState(false)
+  const date = (ms: number) => when.format(new Date(ms))
+
+  async function erase() {
+    const ok = await confirmAction({
+      title: `Erase ${file.name}'s data?`,
+      description: 'Intake, notes, logs, check-ins, your replies, photos, tests and plans are deleted for good, and their account is closed. Stage history, consent record and payments stay. Backups drop it within 8 weeks.',
+      confirmLabel: 'Erase for good',
+    })
+    if (!ok) return
+    setBusy(true)
+    try {
+      const r = await coachingApi.eraseFile(file.id, confirm)
+      toast.success(`Erased, including ${r.photos} photo${r.photos === 1 ? '' : 's'}. Let ${file.name.split(' ')[0]} know it's done.`)
+      setConfirm('')
+      reload()
+    } catch (error) {
+      toast.error(coachingErrorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (file.erasedAt) {
+    return (
+      <Panel className="lg:col-span-2">
+        <h3 className="font-display text-base font-extrabold">Data and privacy</h3>
+        <p className="mt-1 text-sm">Health data erased on {date(file.erasedAt)}. Only the stage history, consent record and payments remain.</p>
+      </Panel>
+    )
+  }
+  return (
+    <Panel className={cn('lg:col-span-2', file.deleteRequestedAt && 'border-2 border-destructive/60')}>
+      <h3 className="font-display text-base font-extrabold">Data and privacy</h3>
+      {file.deleteRequestedAt && (
+        <p className="mt-1 text-sm font-semibold">🗑️ {file.name} asked to delete their data on {date(file.deleteRequestedAt)}. Erase it, then tell them it's done.</p>
+      )}
+      {file.eraseDueAt && <p className="mt-1 text-sm text-muted-foreground">Erased automatically on {date(file.eraseDueAt)} (12 months after coaching ended).</p>}
+      <div className="mt-3 flex flex-wrap items-end gap-2">
+        <Field label={`Type "${file.name}" to erase their data now`} value={confirm} onChange={setConfirm} className="min-w-56 flex-1" />
+        <Button variant="destructive" onClick={erase} disabled={busy || confirm.trim().toLowerCase() !== file.name.trim().toLowerCase()}>
+          Erase data
+        </Button>
+      </div>
+    </Panel>
   )
 }
 
