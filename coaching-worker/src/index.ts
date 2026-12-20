@@ -455,7 +455,7 @@ const file = (r: FileDb): FileRow => ({
   erasedAt: r.erased_at ?? null,
 })
 
-const BACKUP_CRON = '0 4 * * 0'
+const BACKUP_CRON = '0 4 * * SUN'
 
 // Made once per Worker instance, then reused.
 let sealerPromise: Promise<Sealer> | null = null

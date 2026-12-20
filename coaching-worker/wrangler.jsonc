@@ -1,8 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   // The coaching server. Separate from fittrack-sync (the owner's personal sync), so
-  // nothing here can touch personal data. NOT deployed: creating the remote database
-  // and deploying need the owner's OK. Local runs use a local copy of the database.
+  // nothing here can touch personal data. Created on the owner's Cloudflare account
+  // (mrafey076) on 20 Dec 2026 with the owner's OK.
   "name": "fittrack-coaching",
   "account_id": "fa97e9e409d70f17d03e72323d957355",
   "main": "src/index.ts",
@@ -14,27 +14,28 @@
       "binding": "DB",
       "database_name": "coaching",
       // Filled in when the remote database is created (with the owner's OK).
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "093054c0-99ed-43e6-a5a2-7b07e0724df0",
       "migrations_dir": "migrations"
     }
   ],
   // Sealed progress photos. KV: free, no card needed. The id is filled in when the
   // namespace is created (with the owner's OK); local runs use a local copy.
   "kv_namespaces": [
-    { "binding": "COACH_PHOTOS", "id": "00000000000000000000000000000000" },
+    { "binding": "COACH_PHOTOS", "id": "55ad08eac9234bec890cc83e61b6bab1" },
     // Weekly encrypted backup copies, kept 8 weeks (see src/backup.ts).
-    { "binding": "COACH_BACKUPS", "id": "11111111111111111111111111111111" }
+    { "binding": "COACH_BACKUPS", "id": "da483e6d39bc40bf82677ae9ad2851c4" }
   ],
   // Daily retention/clean-up; weekly backup on Sundays. Times are UTC (08:30 / 09:30 IST).
-  "triggers": { "crons": ["0 3 * * *", "0 4 * * 0"] },
+  "triggers": { "crons": ["0 3 * * *", "0 4 * * SUN"] },
   // At most 120 requests a minute per login.
   "ratelimits": [{ "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }],
   "vars": {
-    "ALLOWED_ORIGINS": "http://localhost:5200,http://127.0.0.1:5200",
-    // Set to the owner's Clerk user ID when testing; see docs/coaching-step2-plan.md.
+    // Production. Local runs override these with --var (see docs/coaching-step2-plan.md).
+    "ALLOWED_ORIGINS": "https://rafeysupermodel.in,https://www.rafeysupermodel.in",
+    // The owner's PRODUCTION Clerk user ID, set once that login exists (B3).
     "OWNER_IDS": "",
     "OWNER_NAME": "Coach Rafey",
-    "APP_URL": "http://localhost:5200"
+    "APP_URL": "https://rafeysupermodel.in"
   }
   // Secrets (never in this file): CLERK_SECRET_KEY, typed in by the owner with
   // `wrangler secret put` (remote) or into a git-ignored .dev.vars (local).
