@@ -148,7 +148,7 @@ export function summarize(logs: LogEntry[], from: string, to: string, training: 
     daysLogged: inRange.length,
     sessionsDone: done,
     sessionsPlanned: planned,
-    avgSteps: avg(inRange.map((l) => num(l.data.steps)).filter((n): n is number => n !== null)),
+    avgSteps: ((a) => (a === null ? null : Math.round(a)))(avg(inRange.map((l) => num(l.data.steps)).filter((n): n is number => n !== null))),
     avgSleep: avg(inRange.map((l) => num(l.data.sleep)).filter((n): n is number => n !== null)),
     avgWeight,
     weightChange: avgWeight !== null && prevWeight !== null ? Math.round((avgWeight - prevWeight) * 10) / 10 : null,

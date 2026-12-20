@@ -54,6 +54,8 @@ Make the coaching app safe to run with real clients' health data, prove it with 
 | B5 | **Trial: one real client for 2 weeks**, free or at a trial price. A short checklist each day; we fix what they trip on | Pick the person; send the invite | Pause their file |
 | B6 | **Open up** to paying clients after the trial | Your call | — |
 
+**Found in the on-screen check (20 Dec):** Clerk's development setup refuses Indian (+91) phone numbers outright. Production sign-up must be **email + password only, no phone** (decision 1), or Indian clients can't sign up at all. The check also confirmed the invite is tied to its email: a typo in the email ("eha+…" for "neha+…") was refused with "This invite was sent to a different email".
+
 ## Not code, but needed before paying clients (yours to arrange)
 
 - **A lawyer's read** of the consent and privacy notice, against India's DPDP Act and Rules.

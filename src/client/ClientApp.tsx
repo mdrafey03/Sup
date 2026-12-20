@@ -22,7 +22,7 @@ import { ProgressPage } from './Progress'
 import { PrivacyPage } from './Privacy'
 import { TodayLog, flushLogQueue } from './TodayLog'
 import { checkinDue, isoDay } from '@/lib/checkin-summary'
-import type { TrainingPlan } from '@/lib/coaching-api'
+import type { CheckinView, TrainingPlan } from '@/lib/coaching-api'
 import { cn } from '@/lib/utils'
 
 /**
@@ -162,51 +162,49 @@ function TodayPage() {
           </span>
         </Link>
       )}
-      <ReplyBanner />
-      <DueBanner />
+      <TodayBanners />
       {hasPlan ? <TodayLog /> : <EmptyState title={t('today.emptyTitle')} description={t('today.emptyBody')} />}
     </>
   )
 }
 
-/** "Coach Rafey replied to your check-in" on Today, until the client opens it. */
-function ReplyBanner() {
-  const t = useT()
-  const [latest, setLatest] = useState(0)
-  useEffect(() => {
-    let cancelled = false
-    coachingApi
-      .myCheckins()
-      .then((list) => !cancelled && setLatest(Math.max(0, ...list.map((c) => c.review?.reviewedAt ?? 0))))
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [])
-  if (!latest || latest <= Number(localStorage.getItem(REPLY_SEEN) ?? 0)) return null
-  return (
-    <Link to="/check-in" className="mb-4 flex items-center gap-3 rounded-2xl border-2 border-primary/60 bg-primary/10 p-4">
-      <MessageCircle className="size-6 shrink-0 text-primary" aria-hidden />
-      <span className="font-display text-base font-extrabold">{t('review.banner')}</span>
-    </Link>
-  )
-}
-
-/** "Weekly check-in due" on Today, linking to the check-in page. */
-function DueBanner() {
+/** Today's banners: "Coach Rafey replied" (until seen) and "check-in due" (until sent). */
+function TodayBanners() {
   const t = useT()
   const schedule = useSession((s) => s.me?.schedule)
   const { plans } = usePlans()
   const [today] = useState(() => isoDay(new Date()))
-  if (!schedule) return null
-  const anchor = schedule.monthlyAnchor ?? (plans?.training?.data as TrainingPlan | undefined)?.startDate ?? null
-  const due = checkinDue(today, schedule.checkinDay, anchor)
-  if (!due) return null
+  const [checkins, setCheckins] = useState<CheckinView[] | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    coachingApi
+      .myCheckins()
+      .then((list) => !cancelled && setCheckins(list))
+      .catch(() => !cancelled && setCheckins([]))
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  const latestReply = Math.max(0, ...(checkins ?? []).map((c) => c.review?.reviewedAt ?? 0))
+  const replied = latestReply > Number(localStorage.getItem(REPLY_SEEN) ?? 0)
+  const anchor = schedule ? (schedule.monthlyAnchor ?? (plans?.training?.data as TrainingPlan | undefined)?.startDate ?? null) : null
+  const due = schedule && checkins ? checkinDue(today, schedule.checkinDay, anchor) : null
+  const sent = due && checkins?.some((c) => c.kind === due.kind && c.periodStart === due.periodStart)
   return (
-    <Link to="/check-in" className="mb-4 flex items-center gap-3 rounded-2xl bg-brand-gradient p-4 text-primary-foreground glow">
-      <CalendarCheck className="size-6 shrink-0" aria-hidden />
-      <span className="font-display text-base font-extrabold">{t('checkin.due', { kind: t(due.kind === 'monthly' ? 'checkin.monthly' : 'checkin.weekly') })}</span>
-    </Link>
+    <>
+      {replied && (
+        <Link to="/check-in" className="mb-4 flex items-center gap-3 rounded-2xl border-2 border-primary/60 bg-primary/10 p-4">
+          <MessageCircle className="size-6 shrink-0 text-primary" aria-hidden />
+          <span className="font-display text-base font-extrabold">{t('review.banner')}</span>
+        </Link>
+      )}
+      {due && !sent && (
+        <Link to="/check-in" className="mb-4 flex items-center gap-3 rounded-2xl bg-brand-gradient p-4 text-primary-foreground glow">
+          <CalendarCheck className="size-6 shrink-0" aria-hidden />
+          <span className="font-display text-base font-extrabold">{t('checkin.due', { kind: t(due.kind === 'monthly' ? 'checkin.monthly' : 'checkin.weekly') })}</span>
+        </Link>
+      )}
+    </>
   )
 }
 
