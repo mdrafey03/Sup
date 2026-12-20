@@ -53,9 +53,9 @@ function DayRow({ date, log }: { date: string; log: DailyLogData }) {
     log.sleep && `sleep ${log.sleep} h`,
     log.steps && `${Number(log.steps).toLocaleString('en-IN')} steps`,
     log.water && `water ${log.water} L`,
-    log.training?.done === true ? 'trained as planned' : log.training?.done === false ? 'skipped training' : sets ? `${sets} sets logged` : null,
+    log.training?.done === true ? 'trained as planned' : log.training?.done === false ? 'skipped training' : sets ? `${sets} set${sets === 1 ? '' : 's'} logged` : null,
     log.training?.minutes && log.training.intensity !== undefined && `${log.training.minutes} min @ ${log.training.intensity}/10`,
-    meals ? `${meals} meals logged` : null,
+    meals ? `${meals} meal${meals === 1 ? '' : 's'} logged` : null,
   ].filter(Boolean)
   return (
     <li className="py-2.5">

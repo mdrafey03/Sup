@@ -154,7 +154,7 @@ export function TodayLog() {
         ]}
       />
 
-      {score !== null && <p className="text-sm font-semibold text-primary">{t('log.score', { score: String(score) })}</p>}
+      {score !== null && Object.keys(log).length > 0 && <p className="text-sm font-semibold text-primary">{t('log.score', { score: String(score) })}</p>}
 
       <Panel className="grid gap-3">
         <h2 className="font-display text-lg font-extrabold">{t('log.morning')}</h2>
