@@ -240,11 +240,14 @@ export function TrainingBuilder({ file }: { file: FileDetail }) {
   const [dirty, setDirty] = useState(false)
   if (!plan) return <Panel>Loading…</Panel>
 
+  // Each edit applies to the latest plan, so quick edits never overwrite each other.
   const update = (fn: (p: TrainingPlan) => TrainingPlan) => {
-    setPlan(fn(plan))
+    setPlan((p) => (p ? fn(p) : p))
     setDirty(true)
   }
-  const setDay = (d: (typeof WEEKDAYS)[number], patch: Partial<TrainingPlan['days']['mon']>) => update((p) => ({ ...p, days: { ...p.days, [d]: { ...p.days[d], ...patch } } }))
+  type DayPlan = TrainingPlan['days']['mon']
+  const setDay = (d: (typeof WEEKDAYS)[number], patch: Partial<DayPlan> | ((day: DayPlan) => Partial<DayPlan>)) =>
+    update((p) => ({ ...p, days: { ...p.days, [d]: { ...p.days[d], ...(typeof patch === 'function' ? patch(p.days[d]) : patch) } } }))
 
   return (
     <div className="grid gap-4">
@@ -277,7 +280,7 @@ export function TrainingBuilder({ file }: { file: FileDetail }) {
               <div className="mt-3 grid gap-3">
                 <Field label="Warm-up" value={day.warmup} onChange={(v) => setDay(d, { warmup: v })} placeholder="5 min bike, band pull-aparts" />
                 {day.exercises.map((ex, i) => {
-                  const setEx = (patch: Partial<typeof ex>) => setDay(d, { exercises: day.exercises.map((x, j) => (j === i ? { ...x, ...patch } : x)) })
+                  const setEx = (patch: Partial<typeof ex>) => setDay(d, (cur) => ({ exercises: cur.exercises.map((x) => (x.id === ex.id ? { ...x, ...patch } : x)) }))
                   return (
                     <div key={ex.id} className="grid gap-2 rounded-xl bg-muted/50 p-3 sm:grid-cols-6">
                       <div className="flex items-end gap-2 sm:col-span-6">
@@ -293,9 +296,9 @@ export function TrainingBuilder({ file }: { file: FileDetail }) {
                           />
                         </label>
                         <MoveButtons
-                          onUp={i > 0 ? () => setDay(d, { exercises: move(day.exercises, i, -1) }) : undefined}
-                          onDown={i < day.exercises.length - 1 ? () => setDay(d, { exercises: move(day.exercises, i, 1) }) : undefined}
-                          onRemove={() => setDay(d, { exercises: day.exercises.filter((_, j) => j !== i) })}
+                          onUp={i > 0 ? () => setDay(d, (cur) => ({ exercises: move(cur.exercises, i, -1) })) : undefined}
+                          onDown={i < day.exercises.length - 1 ? () => setDay(d, (cur) => ({ exercises: move(cur.exercises, i, 1) })) : undefined}
+                          onRemove={() => setDay(d, (cur) => ({ exercises: cur.exercises.filter((x) => x.id !== ex.id) }))}
                         />
                       </div>
                       <Field label="Sets" value={ex.sets} onChange={(v) => setEx({ sets: v })} placeholder="3" />
@@ -310,7 +313,7 @@ export function TrainingBuilder({ file }: { file: FileDetail }) {
                 <Button
                   variant="outline"
                   className="w-fit"
-                  onClick={() => setDay(d, { exercises: [...day.exercises, { id: id(), name: '', sets: '3', reps: '8–12', rest: '90 s', effort: '', note: '', video: '' }] })}
+                  onClick={() => setDay(d, (cur) => ({ exercises: [...cur.exercises, { id: id(), name: '', sets: '3', reps: '8–12', rest: '90 s', effort: '', note: '', video: '' }] }))}
                 >
                   <Plus aria-hidden />
                   Add exercise
@@ -351,7 +354,7 @@ export function NutritionBuilder({ file }: { file: FileDetail }) {
   if (!plan) return <Panel>Loading…</Panel>
 
   const update = (fn: (p: NutritionPlan) => NutritionPlan) => {
-    setPlan(fn(plan))
+    setPlan((p) => (p ? fn(p) : p))
     setDirty(true)
   }
   const food = intake?.food ?? {}
@@ -414,7 +417,8 @@ export function NutritionBuilder({ file }: { file: FileDetail }) {
       </Panel>
 
       {plan.meals.map((meal, i) => {
-        const setMeal = (patch: Partial<typeof meal>) => update((p) => ({ ...p, meals: p.meals.map((m, j) => (j === i ? { ...m, ...patch } : m)) }))
+        const setMeal = (patch: Partial<typeof meal> | ((m: typeof meal) => Partial<typeof meal>)) =>
+          update((p) => ({ ...p, meals: p.meals.map((m) => (m.id === meal.id ? { ...m, ...(typeof patch === 'function' ? patch(m) : patch) } : m)) }))
         return (
           <Panel key={meal.id}>
             <div className="flex items-end gap-2">
@@ -427,20 +431,20 @@ export function NutritionBuilder({ file }: { file: FileDetail }) {
             </div>
             <div className="mt-3 grid gap-2">
               {meal.options.map((o, k) => {
-                const setOpt = (patch: Partial<typeof o>) => setMeal({ options: meal.options.map((x, j) => (j === k ? { ...x, ...patch } : x)) })
+                const setOpt = (patch: Partial<typeof o>) => setMeal((m) => ({ options: m.options.map((x) => (x.id === o.id ? { ...x, ...patch } : x)) }))
                 return (
                   <div key={o.id} className="grid gap-2 rounded-xl bg-muted/50 p-3 sm:grid-cols-[1fr_6rem_6rem_auto] sm:items-end">
                     <Field label={`Option ${String.fromCharCode(65 + k)}`} value={o.text} onChange={(v) => setOpt({ text: v })} placeholder="2 rotis + paneer bhurji (100 g) + salad" />
                     <Field label="kcal" numeric value={o.kcal} onChange={(v) => setOpt({ kcal: v })} />
                     <Field label="Protein" numeric unit="g" value={o.protein} onChange={(v) => setOpt({ protein: v })} />
-                    <Button variant="ghost" size="icon-sm" aria-label="Remove option" onClick={() => setMeal({ options: meal.options.filter((_, j) => j !== k) })}>
+                    <Button variant="ghost" size="icon-sm" aria-label="Remove option" onClick={() => setMeal((m) => ({ options: m.options.filter((x) => x.id !== o.id) }))}>
                       <Trash2 aria-hidden />
                     </Button>
                   </div>
                 )
               })}
               {meal.options.length < 3 && (
-                <Button variant="outline" size="sm" className="w-fit" onClick={() => setMeal({ options: [...meal.options, { id: id(), text: '', kcal: '', protein: '' }] })}>
+                <Button variant="outline" size="sm" className="w-fit" onClick={() => setMeal((m) => ({ options: [...m.options, { id: id(), text: '', kcal: '', protein: '' }] }))}>
                   <Plus aria-hidden />
                   Add option
                 </Button>
