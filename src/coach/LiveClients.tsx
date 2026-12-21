@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { BRAND } from '@/brand'
 import { Field } from '@/components/shared/fields'
-import { EmptyState, Panel, SectionHeading, StatTile } from '@/components/shared/page'
+import { EmptyState, Panel, SectionHeading } from '@/components/shared/page'
 import { Button } from '@/components/ui/button'
 import { coachingApi, coachingErrorMessage, type ClientSummary, type InviteCreated, type InviteSummary } from '@/lib/coaching-api'
 
@@ -72,12 +72,6 @@ export function LiveClients() {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatTile label="Clients" value={clients ? String(clients.filter((c) => c.status === 'active').length) : '—'} />
-        <StatTile label="Open invites" value={String(invites.length)} />
-        <StatTile label="Logged today" value="—" note="with daily logging (step 5)" />
-        <StatTile label="Quiet 2+ days" value="—" note="with daily logging (step 5)" />
-      </div>
 
       <section className="mt-6">
         <SectionHeading title="Invite a client" description="They get a one-time link for their own account. It only works with this email, once, within 7 days." />

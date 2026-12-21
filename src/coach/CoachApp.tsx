@@ -2,7 +2,7 @@ import { CalendarCheck, ClipboardList, LayoutGrid, UserPlus, Workflow, type Luci
 import { motion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { UserButton } from '@clerk/react'
-import { NavLink, Outlet, RouterProvider, createHashRouter } from 'react-router'
+import { Link, NavLink, Outlet, RouterProvider, createHashRouter } from 'react-router'
 import { BRAND } from '@/brand'
 import { Ambient } from '@/components/brand/Ambient'
 import { LogoMark, Wordmark } from '@/components/brand/Logo'
@@ -10,7 +10,7 @@ import { ThemeToggle } from '@/components/brand/ThemeToggle'
 import { ViewSwitch } from '@/components/mode/ViewSwitch'
 import { EmptyState, PageHeader, Panel, StatTile } from '@/components/shared/page'
 import { ConfirmHost } from '@/components/shared/confirm'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
 import { COACHING } from '@/lib/coaching-api'
 import { cn } from '@/lib/utils'
@@ -250,6 +250,21 @@ function PipelinePage() {
 }
 
 function PlansPage() {
+  if (COACHING)
+    return (
+      <>
+        <PageHeader eyebrow="Coach" title="Plans" description="Each client's training and nutrition plan is built in their file, so it fits their intake and test results." />
+        <EmptyState
+          title="Build plans inside a client's file"
+          description="Open a client from Clients or Pipeline, then use the Training and Nutrition tabs. Save any plan as a template there to reuse it for the next client."
+          action={
+            <Link to="/pipeline" className={buttonVariants()}>
+              Open Pipeline
+            </Link>
+          }
+        />
+      </>
+    )
   return (
     <>
       <PageHeader eyebrow="Coach" title="Plans" description="Build each client's training and nutrition plan; they see it in their app." />
