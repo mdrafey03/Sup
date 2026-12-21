@@ -33,7 +33,7 @@
     // Production. Local runs override these with --var (see docs/coaching-step2-plan.md).
     "ALLOWED_ORIGINS": "https://rafeysupermodel.in,https://www.rafeysupermodel.in",
     // The owner's PRODUCTION Clerk user ID, set once that login exists (B3).
-    "OWNER_IDS": "",
+    "OWNER_IDS": "user_3NkFB9ste0sPx6QY5fqVBMJbNtU",
     "OWNER_NAME": "Coach Rafey",
     "APP_URL": "https://rafeysupermodel.in"
   }

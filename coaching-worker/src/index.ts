@@ -35,6 +35,9 @@ const list = (v: string) =>
 
 function clerkAuth(env: Env, allowedOrigins: string[]): AuthService {
   const clerk = createClerkClient({ secretKey: env.CLERK_SECRET_KEY })
+  // The email Clerk puts in the signed login token (session token claim "email").
+  // Sign-up requires a verified email, so this needs no call to Clerk's API.
+  const tokenEmails = new Map<string, string>()
   return {
     async verify(token) {
       try {
@@ -44,12 +47,19 @@ function clerkAuth(env: Env, allowedOrigins: string[]): AuthService {
           jwtKey: env.CLERK_JWT_KEY || undefined,
           authorizedParties: allowedOrigins,
         })
+        const email = (payload as { email?: unknown }).email
+        if (payload.sub && typeof email === 'string' && email.includes('@')) tokenEmails.set(payload.sub, email.trim().toLowerCase())
         return payload.sub ? { userId: payload.sub } : null
-      } catch {
+      } catch (error) {
+        // The reason only (e.g. wrong key, wrong site, expired), never the token itself.
+        const e = error as { reason?: string; message?: string }
+        console.warn('login token rejected:', e.reason ?? '', (e.message ?? '').slice(0, 200))
         return null
       }
     },
     async verifiedEmails(userId) {
+      const fromToken = tokenEmails.get(userId)
+      if (fromToken) return [fromToken]
       const user = await clerk.users.getUser(userId)
       return user.emailAddresses.filter((e) => e.verification?.status === 'verified').map((e) => e.emailAddress.trim().toLowerCase())
     },
