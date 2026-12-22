@@ -21,7 +21,7 @@ const BAND_STYLE: Record<Band, string> = {
   none: 'bg-foreground text-background',
   low: 'bg-fuel text-white',
   moderate: 'bg-cardio text-white',
-  high: 'bg-[#e8a33d] text-[#2b1d00]',
+  high: 'bg-[#f2b45a] text-[#2b1d00]',
   'very high': 'bg-train text-white',
 }
 

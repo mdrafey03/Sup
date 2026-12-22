@@ -31,7 +31,7 @@ const RATING_TONE: Record<Rating, string> = {
 const RING_COLOR: Record<Rating, string> = {
   star: 'var(--fuel)',
   good: 'var(--fuel)',
-  fair: '#f0a020',
+  fair: '#f2b45a',
   work: 'var(--train)',
   none: 'var(--muted-foreground)',
 }

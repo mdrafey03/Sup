@@ -237,7 +237,7 @@ export function ProgressPage() {
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {prs.map((row) => (
               <Panel key={row.key} className="flex flex-col gap-1">
-                <Trophy className={cn('size-4', 'text-[#d4a017]')} aria-hidden />
+                <Trophy className={cn('size-4', 'text-[#f2b45a]')} aria-hidden />
                 <span className="truncate text-sm font-semibold">{row.name}</span>
                 <span className="font-display text-2xl font-black tabular-nums">{row.best}</span>
               </Panel>

@@ -18,7 +18,7 @@ import { BODY_SLOTS, FACE_SLOTS } from '@/lib/types'
 export type CoverAudience = 'trainer' | 'modeling'
 
 const RATING_CHIP: Record<Rating, { word: string; color: string }> = {
-  star: { word: '★ STAR', color: '#f5c451' },
+  star: { word: '★ STAR', color: '#c8f26a' },
   good: { word: 'ON TRACK', color: K.met },
   fair: { word: 'CLOSE', color: K.close },
   work: { word: 'NEEDS WORK', color: K.missed },
@@ -35,9 +35,9 @@ function Chip({ rating }: { rating: Rating }) {
         padding: '4px 8px',
         borderRadius: 9,
         fontSize: 9.5,
-        fontWeight: 900,
+        fontWeight: 600,
         letterSpacing: '0.07em',
-        color: solid ? '#1a1311' : K.muted,
+        color: solid ? '#0d1606' : K.muted,
         background: solid ? `linear-gradient(180deg, ${c.color}, ${c.color}cc)` : 'rgba(255,255,255,0.06)',
         boxShadow: solid ? 'inset 0 1px 0 rgba(255,255,255,0.5), 0 2px 0 rgba(0,0,0,0.5)' : 'none',
       }}
@@ -52,7 +52,7 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
     <div style={{ ...clay(18), padding: '10px 12px 12px' }}>
       <div style={{ ...capLabel, fontSize: 10.5 }}>{label}</div>
       <div style={{ ...bigValue, fontSize: 21, marginTop: 3 }}>{value}</div>
-      {note && <div style={{ marginTop: 2, fontSize: 10.5, fontWeight: 700, color: K.muted }}>{note}</div>}
+      {note && <div style={{ marginTop: 2, fontSize: 10.5, fontWeight: 500, color: K.muted }}>{note}</div>}
     </div>
   )
 }
@@ -65,7 +65,7 @@ function Photo({ photo, label, ratio }: { photo?: PhotoRef; label: string; ratio
       <div style={{ ...clay(14), padding: 4 }}>
         <img src={url} alt={label} style={{ display: 'block', width: '100%', aspectRatio: ratio, objectFit: 'cover', borderRadius: 10 }} />
       </div>
-      <div style={{ marginTop: 4, textAlign: 'center', fontSize: 10, fontWeight: 700, color: K.muted }}>{label}</div>
+      <div style={{ marginTop: 4, textAlign: 'center', fontSize: 10, fontWeight: 500, color: K.muted }}>{label}</div>
     </div>
   )
 }
@@ -202,9 +202,9 @@ export const ReportCover = forwardRef<
           <ScoreOrb value={score} color={scoreColor} />
           <div>
             <div style={capLabel}>Overall score</div>
-            <div style={{ marginTop: 2, fontSize: 25, fontWeight: 900, color: scoreColor, textShadow: EMBOSS }}>{verdict(score)}</div>
-            <div style={{ marginTop: 4, fontSize: 15, fontWeight: 900, color: '#f5c451', textShadow: EMBOSS, letterSpacing: '0.05em' }}>{'★'.repeat(Math.min(stars, 8)) || '—'}</div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#f4e6de' }}>
+            <div style={{ marginTop: 2, fontSize: 25, fontWeight: 600, color: scoreColor, textShadow: EMBOSS }}>{verdict(score)}</div>
+            <div style={{ marginTop: 4, fontSize: 15, fontWeight: 600, color: '#c8f26a', textShadow: EMBOSS, letterSpacing: '0.05em' }}>{'★'.repeat(Math.min(stars, 8)) || '—'}</div>
+            <div style={{ fontSize: 12, fontWeight: 500, color: K.soft }}>
               {stars} of {items.length} areas at star level
             </div>
           </div>
@@ -218,7 +218,7 @@ export const ReportCover = forwardRef<
               <div key={b.field} style={{ ...clay(20), padding: '12px 14px 13px' }}>
                 <div style={capLabel}>{b.label}</div>
                 <div style={{ ...bigValue, fontSize: 24, marginTop: 3 }}>{withUnit(b.end, b.unit)}</div>
-                <div style={{ marginTop: 3, fontSize: 11.5, fontWeight: 800, color: good === null ? K.label : good ? K.met : K.missed }}>
+                <div style={{ marginTop: 3, fontSize: 11.5, fontWeight: 500, color: good === null ? K.label : good ? K.met : K.missed }}>
                   {b.change === null ? 'Not enough measurements' : b.change === 0 ? 'No change' : `${b.change > 0 ? '▲ +' : '▼ −'}${withUnit(Math.abs(b.change), b.unit)} from ${withUnit(b.start, b.unit)}`}
                 </div>
               </div>
@@ -246,8 +246,8 @@ export const ReportCover = forwardRef<
           <div style={{ ...clay(18), marginTop: 12, padding: '10px 12px', display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4 }}>
             {compCard.map(([label, value]) => (
               <div key={label} style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 9, fontWeight: 800, letterSpacing: '0.06em', color: K.label, textTransform: 'uppercase' }}>{label}</div>
-                <div style={{ marginTop: 2, fontSize: 12.5, fontWeight: 900, textShadow: EMBOSS }}>{value}</div>
+                <div style={{ fontSize: 9, fontWeight: 500, letterSpacing: '0.06em', color: K.label, textTransform: 'uppercase' }}>{label}</div>
+                <div style={{ marginTop: 2, fontSize: 12.5, fontWeight: 600, textShadow: EMBOSS }}>{value}</div>
               </div>
             ))}
           </div>
@@ -268,7 +268,7 @@ export const ReportCover = forwardRef<
         <div style={{ ...clay(20), marginTop: 10, padding: '12px 14px 14px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
             <span style={capLabel}>Steps by day</span>
-            <span style={{ fontSize: 10.5, fontWeight: 700, color: K.muted }}>dashed line = 10,000</span>
+            <span style={{ fontSize: 10.5, fontWeight: 500, color: K.muted }}>dashed line = 10,000</span>
           </div>
           <StepsBars values={stepValues} goal={10000} />
         </div>
@@ -280,7 +280,7 @@ export const ReportCover = forwardRef<
               {items.map((item, i) => (
                 <div key={item.id} style={{ ...row, borderTop: i ? row.borderTop : 'none' }}>
                   <span style={{ minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: 13, fontWeight: 800 }}>{item.label}</span>
+                    <span style={{ display: 'block', fontSize: 13, fontWeight: 500 }}>{item.label}</span>
                     <span style={{ display: 'block', fontSize: 11, fontWeight: 600, color: K.muted }}>
                       {item.actual} <span style={{ opacity: 0.7 }}>of {item.target}</span>
                     </span>
@@ -326,7 +326,7 @@ export const ReportCover = forwardRef<
                 .map(([label, v], i) => (
                   <div key={label} style={{ ...row, borderTop: i ? row.borderTop : 'none', alignItems: 'flex-start' }}>
                     <span style={{ ...capLabel, fontSize: 10.5, width: 110, flexShrink: 0, paddingTop: 2 }}>{label}</span>
-                    <span style={{ flex: 1, textAlign: 'right', fontSize: 13, fontWeight: 800, lineHeight: 1.35 }}>{v}</span>
+                    <span style={{ flex: 1, textAlign: 'right', fontSize: 13, fontWeight: 500, lineHeight: 1.35 }}>{v}</span>
                   </div>
                 ))}
             </div>
@@ -338,14 +338,14 @@ export const ReportCover = forwardRef<
             <SectionTitle color={K.met}>HIGHLIGHTS</SectionTitle>
             <div style={{ ...clay(20), padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 7 }}>
               {notes.wentWell.slice(0, 4).map((w) => (
-                <div key={w} style={{ display: 'flex', gap: 8, fontSize: 12.5, fontWeight: 700, lineHeight: 1.4 }}>
-                  <span style={{ color: K.met, fontWeight: 900 }}>✓</span>
+                <div key={w} style={{ display: 'flex', gap: 8, fontSize: 12.5, fontWeight: 500, lineHeight: 1.4 }}>
+                  <span style={{ color: K.met, fontWeight: 600 }}>✓</span>
                   {w}
                 </div>
               ))}
               {notes.toImprove.slice(0, 3).map((w) => (
-                <div key={w} style={{ display: 'flex', gap: 8, fontSize: 12.5, fontWeight: 700, lineHeight: 1.4, color: '#f4e6de' }}>
-                  <span style={{ color: K.close, fontWeight: 900 }}>→</span>
+                <div key={w} style={{ display: 'flex', gap: 8, fontSize: 12.5, fontWeight: 500, lineHeight: 1.4, color: K.soft }}>
+                  <span style={{ color: K.close, fontWeight: 600 }}>→</span>
                   {w}
                 </div>
               ))}
@@ -365,14 +365,14 @@ export const ReportCover = forwardRef<
           }}
         >
           <span style={{ fontSize: 28 }}>📄</span>
-          <span style={{ color: '#1a1311' }}>
-            <span style={{ display: 'block', fontSize: 15, fontWeight: 900 }}>Full report in the PDF</span>
-            <span style={{ display: 'block', fontSize: 11.5, fontWeight: 700 }}>
+          <span style={{ color: '#0d1606' }}>
+            <span style={{ display: 'block', fontSize: 15, fontWeight: 600 }}>Full report in the PDF</span>
+            <span style={{ display: 'block', fontSize: 11.5, fontWeight: 500 }}>
               Graphs, day-by-day training and nutrition, {modeling ? 'all photos, ' : ''}measurements and fitness tests.
             </span>
           </span>
         </div>
-        <div style={{ marginTop: 14, textAlign: 'center', fontSize: 12, fontWeight: 700, color: K.label }}>
+        <div style={{ marginTop: 14, textAlign: 'center', fontSize: 12, fontWeight: 500, color: K.label }}>
           Weight {withUnit(valueAsOf(member, 'weight', lastWeek), 'kg')} · Sent from Fit Track
         </div>
       </Sheet>

@@ -1,7 +1,6 @@
 import { ChevronLeft, ChevronRight, Printer, RotateCcw, Stamp } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { DailyBarChart, LineTrendChart } from '@/components/charts/charts'
-import { markUrl, wordmarkUrl } from '@/components/brand/Logo'
 import { CoverSend } from '@/components/report/CoverSend'
 import { ReflectionEditor } from '@/components/report/Reflection'
 import { LOAD_ZONE, loadSummary, weekWeightTrend } from '@/lib/load'
@@ -56,32 +55,32 @@ import { BODY_SLOTS, CONTENT_SLOTS, DAY_INDEXES, FACE_SLOTS, INSTAGRAM_FIELDS, S
 import { cn } from '@/lib/utils'
 import { mutate, useMember, useSelectedWeek, useWeekData, weekDraft } from '@/store/hub'
 
-/* ---------- The sheet's palette: one colour per area, on a dark espresso page ---------- */
+/* ---------- The sheet's palette: one colour per area, on a deep green page ---------- */
 
 const C = {
-  page: '#120c0b',
-  card: '#1b1412',
+  page: '#060a08',
+  card: '#0d1511',
   line: 'rgba(255,255,255,0.08)',
-  text: '#fbeee8',
-  muted: '#bfa69d',
-  fitness: '#ff7a66',
-  cardio: '#5aa9ff',
-  nutrition: '#3fd0a4',
-  body: '#b79cff',
-  goals: '#f5c451',
+  text: '#e8efe9',
+  muted: '#8d9c93',
+  fitness: '#c8f26a',
+  cardio: '#7cc4ff',
+  nutrition: '#6ee7b7',
+  body: '#b4a7ff',
+  goals: '#f2b45a',
   instagram: '#ff6fb5',
 }
 
 const RATING_STYLE: Record<Rating, { color: string; bg: string; mark: string }> = {
-  star: { color: '#2b1d00', bg: '#f5c451', mark: '★' },
-  good: { color: '#3fd0a4', bg: 'rgba(63,208,164,0.14)', mark: '▲' },
-  fair: { color: '#ffb020', bg: 'rgba(255,176,32,0.14)', mark: '●' },
-  work: { color: '#ff6b6b', bg: 'rgba(255,107,107,0.14)', mark: '!' },
-  none: { color: '#bfa69d', bg: 'rgba(255,255,255,0.06)', mark: '–' },
+  star: { color: '#2b1d00', bg: '#f2b45a', mark: '★' },
+  good: { color: '#6ee7b7', bg: 'rgba(110,231,183,0.14)', mark: '▲' },
+  fair: { color: '#f2b45a', bg: 'rgba(242,180,90,0.14)', mark: '●' },
+  work: { color: '#ff7a6b', bg: 'rgba(255,122,107,0.14)', mark: '!' },
+  none: { color: '#8d9c93', bg: 'rgba(255,255,255,0.06)', mark: '–' },
 }
 
-const TH = 'border-b border-white/10 px-2 py-1.5 text-left text-[10px] font-bold tracking-wider text-[#bfa69d] uppercase'
-const TD = 'border-b border-white/[0.06] px-2 py-1.5 align-top text-xs tabular-nums text-[#fbeee8]'
+const TH = 'border-b border-white/10 px-2 py-1.5 text-left text-[10px] font-bold tracking-wider text-[#8d9c93] uppercase'
+const TD = 'border-b border-white/[0.06] px-2 py-1.5 align-top text-xs tabular-nums text-[#e8efe9]'
 
 /* ---------- Building blocks ---------- */
 
@@ -137,7 +136,7 @@ function Badge({ rating }: { rating: Rating }) {
 
 function Bar({ pct, rating }: { pct: number | null; rating: Rating }) {
   const width = pct === null ? 0 : Math.min(100, Math.max(0, pct))
-  const color = rating === 'star' ? '#f5c451' : RATING_STYLE[rating].color
+  const color = rating === 'star' ? '#f2b45a' : RATING_STYLE[rating].color
   return (
     <div className="flex items-center gap-2">
       <div className="h-1.5 w-full min-w-16 overflow-hidden rounded-full bg-white/10">
@@ -203,8 +202,8 @@ function ScoreRing({ items }: { items: ScoreItem[] }) {
       <svg width="84" height="84" viewBox="0 0 84 84" role="img" aria-label={score === null ? 'No score yet' : `Overall score ${score}%`}>
         <defs>
           <linearGradient id="score-grad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#ef564b" />
-            <stop offset="100%" stopColor="#f7ee9f" />
+            <stop offset="0%" stopColor="#c8f26a" />
+            <stop offset="100%" stopColor="#8fb14a" />
           </linearGradient>
         </defs>
         <circle cx="42" cy="42" r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="8" />
@@ -228,7 +227,7 @@ function ScoreRing({ items }: { items: ScoreItem[] }) {
         <div className="text-[10px] font-bold tracking-wider uppercase" style={{ color: C.muted }}>
           Overall score
         </div>
-        <div className="font-display text-sm font-black" style={{ color: '#f5c451' }}>
+        <div className="font-display text-sm font-black" style={{ color: '#f2b45a' }}>
           {'★'.repeat(Math.min(stars, 8)) || '—'}
         </div>
         <div className="text-[10px]" style={{ color: C.muted }}>
@@ -292,8 +291,8 @@ function Highlights({ wentWell, toImprove }: { wentWell: string[]; toImprove: st
   )
   return (
     <div className="grid gap-2 md:grid-cols-2 print:grid-cols-2">
-      {column('What went well', wentWell, '#3fd0a4', 'Log more of the period to see wins here.', '✓')}
-      {column('What to improve', toImprove, '#ff7a66', 'Nothing flagged. Keep it up.', '→')}
+      {column('What went well', wentWell, '#6ee7b7', 'Log more of the period to see wins here.', '✓')}
+      {column('What to improve', toImprove, '#c8f26a', 'Nothing flagged. Keep it up.', '→')}
     </div>
   )
 }
@@ -325,7 +324,7 @@ function TestTables({ tests }: { tests: FitnessTest[] }) {
                       <td className={TD}>{e.sets || e.reps ? `${e.sets || '—'} × ${e.reps || '—'}` : '—'}</td>
                       <td className={TD}>{e.prevPr || '—'}</td>
                       <td className={TD}>{e.pr || '—'}</td>
-                      <td className={TD} style={{ color: c && c > 0 ? '#3fd0a4' : c && c < 0 ? '#ff6b6b' : undefined }}>
+                      <td className={TD} style={{ color: c && c > 0 ? '#6ee7b7' : c && c < 0 ? '#ff7a6b' : undefined }}>
                         {c === null ? '—' : c === 0 ? 'Same' : `${c > 0 ? '▲ +' : '▼ −'}${formatNumber(Math.abs(c))}`}
                       </td>
                     </tr>
@@ -415,28 +414,21 @@ function SummaryTiles({ t, member, asOf }: { t: PeriodTotals; member: Member; as
 
 function SheetHeader({ member, title, period, status }: { member: Member; title: string; period: string; status?: ReactNode }) {
   return (
-    <header className="relative overflow-hidden rounded-2xl border p-5" style={{ borderColor: C.line, background: 'linear-gradient(135deg, #2a1511, #120c0b 60%)' }}>
-      <span aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ background: 'linear-gradient(90deg, #ef564b, #f3a275, #f7ee9f)' }} />
+    <header className="relative overflow-hidden rounded-2xl border p-5" style={{ borderColor: C.line, background: 'radial-gradient(120% 90% at 85% 0%, rgba(120,190,120,0.14), transparent 60%), linear-gradient(180deg, #0f1c14, #060a08)' }}>
+      <span aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ background: '#c8f26a' }} />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="mb-3 flex items-center gap-2">
-            <img src={markUrl} alt="" className="size-8 rounded-lg" />
-            <span
-              role="img"
-              aria-label="Fit Track"
-              className="block h-5 w-[95px]"
-              style={{
-                background: 'linear-gradient(110deg, #ef564b, #f7ee9f)',
-                WebkitMaskImage: `url(${wordmarkUrl})`,
-                maskImage: `url(${wordmarkUrl})`,
-                WebkitMaskSize: 'contain',
-                maskSize: 'contain',
-                WebkitMaskRepeat: 'no-repeat',
-                maskRepeat: 'no-repeat',
-              }}
-            />
+            <span className="grid size-8 place-items-center rounded-lg border" style={{ borderColor: C.line, background: '#111b16' }} aria-hidden>
+              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="#c8f26a" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M2 12h4l3-8 4 16 3-8h6" />
+              </svg>
+            </span>
+            <span className="text-[13px] font-semibold tracking-[0.14em]" style={{ color: C.text }}>
+              FIT TRACK
+            </span>
           </div>
-          <p className="text-[10px] font-bold tracking-[0.2em] uppercase" style={{ color: '#f3a275' }}>
+          <p className="text-[10px] font-bold tracking-[0.2em] uppercase" style={{ color: '#c8f26a' }}>
             {title}
           </p>
           <h1 className="mt-1 font-display text-3xl leading-none font-black tracking-tight" style={{ color: C.text }}>
@@ -460,7 +452,7 @@ function WeekWords({ member, weekKey }: { member: Member; weekKey: string }) {
   return (
     <Section title="In my words" color={C.goals}>
       <Tiles>
-        <Tile color="#3fd0a4" label="Biggest win" value={r.win || '—'} />
+        <Tile color="#6ee7b7" label="Biggest win" value={r.win || '—'} />
         <Tile color={C.nutrition} label="What got in the way" value={r.obstacle || '—'} />
         <Tile color={C.goals} label="Focus for next week" value={r.focus || '—'} />
         <Tile color={C.body} label="My rating of the week" value={r.rating === undefined ? '—' : `${r.rating} / 10`} />
@@ -526,7 +518,7 @@ function WeeklyReport({ member, weekKey, week }: { member: Member; weekKey: stri
             <ScoreRing items={items} />
             <span
               className="rounded-full px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase"
-              style={week.finalized ? { background: '#3fd0a4', color: '#04261b' } : { background: 'rgba(255,255,255,0.08)', color: C.muted }}
+              style={week.finalized ? { background: '#6ee7b7', color: '#04261b' } : { background: 'rgba(255,255,255,0.08)', color: C.muted }}
             >
               {week.finalized ? `Finalized ${week.finalizedAt ?? ''}` : 'Draft'}
             </span>
@@ -545,7 +537,7 @@ function WeeklyReport({ member, weekKey, week }: { member: Member; weekKey: stri
         </p>
       </Section>
 
-      <Section title="Highlights" color="#3fd0a4">
+      <Section title="Highlights" color="#6ee7b7">
         <Highlights {...notes} />
       </Section>
 
@@ -561,7 +553,7 @@ function WeeklyReport({ member, weekKey, week }: { member: Member; weekKey: stri
             return (
               <tr key={d}>
                 <th scope="row" className={`${TD} text-left font-semibold`}>
-                  <span className="mr-1.5" style={{ color: trained ? '#3fd0a4' : C.muted }} aria-hidden>
+                  <span className="mr-1.5" style={{ color: trained ? '#6ee7b7' : C.muted }} aria-hidden>
                     {trained ? '●' : '○'}
                   </span>
                   {DAY_LONG[d - 1]}
@@ -730,7 +722,7 @@ function MonthlyReport({ member, month }: { member: Member; month: string }) {
         </p>
       </Section>
 
-      <Section title="Highlights of the month" color="#3fd0a4">
+      <Section title="Highlights of the month" color="#6ee7b7">
         <Highlights {...notes} />
       </Section>
 

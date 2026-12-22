@@ -1,5 +1,4 @@
 import { forwardRef, type CSSProperties, type ReactNode } from 'react'
-import { markUrl } from '@/components/brand/Logo'
 import type { BodyScore, DaySnapshot } from '@/lib/checkin'
 import { ratingBand } from '@/lib/checkin'
 import type { DayReview, GoalRow, GoalStatus } from '@/lib/daily'
@@ -7,30 +6,34 @@ import type { CheckInRating, DailyPlan, Member } from '@/lib/types'
 import { CHECKIN_RATINGS } from '@/lib/types'
 
 /**
- * The images sent to the trainer, in the "clay" style the owner chose: a dark espresso
- * backdrop, chunky raised tiles lit on the top edge and shaded underneath, peach capital
- * labels and big white numbers. Fixed width and colours, because the card is exported.
+ * The images sent to the trainer, in the app's look since the Dec 2026 redesign: a deep
+ * green page, flat panels with thin lines, mono labels, one lime accent, the name in the
+ * italic serif. Fixed width and colours, because the card is exported as an image.
  */
 
 export const K = {
-  bg: '#1a1311',
-  tileTop: '#3b2d29',
-  tileBottom: '#271d1a',
-  ink: '#fff7f2',
-  label: '#f2c7a5',
-  muted: '#b99f94',
-  orange: '#ff9a3c',
-  orangeDeep: '#f36b2b',
-  teal: '#2fc2b0',
-  met: '#3fd08a',
-  close: '#ffb63a',
-  missed: '#ff6352',
+  bg: '#060a08',
+  tileTop: '#111b16',
+  tileBottom: '#0d1511',
+  line: '#1c2a22',
+  ink: '#e8efe9',
+  label: '#8d9c93',
+  muted: '#8d9c93',
+  soft: '#a9b8ae',
+  orange: '#c8f26a',
+  orangeDeep: '#8fb14a',
+  teal: '#6ee7b7',
+  met: '#c8f26a',
+  close: '#f2b45a',
+  missed: '#ff7a6b',
 }
 
-const DISPLAY = "'Plus Jakarta Sans Variable', 'Montserrat Variable', system-ui, sans-serif"
+const DISPLAY = "'Geist Variable', system-ui, sans-serif"
+const MONO = "'Geist Mono Variable', ui-monospace, monospace"
+const SERIF = "'Instrument Serif', Georgia, serif"
 
 /** Embossed text: a crisp dark shadow under, a faint light edge on top. */
-export const EMBOSS = '0 2px 0 rgba(0,0,0,0.55), 0 4px 10px rgba(0,0,0,0.45)'
+export const EMBOSS = 'none'
 
 const STATUS: Record<GoalStatus, { color: string; word: string }> = {
   hit: { color: K.met, word: 'MET' },
@@ -39,17 +42,12 @@ const STATUS: Record<GoalStatus, { color: string; word: string }> = {
   open: { color: K.muted, word: 'TO DO' },
 }
 
-/** A chunky raised tile: lit from above, shaded below, with a deep soft shadow. */
-export const clay = (radius = 22): CSSProperties => ({
+/** A flat panel with a thin line, like the app's cards. */
+export const clay = (radius = 18): CSSProperties => ({
   position: 'relative',
-  borderRadius: radius,
+  borderRadius: Math.min(radius, 18),
   background: `linear-gradient(180deg, ${K.tileTop} 0%, ${K.tileBottom} 100%)`,
-  boxShadow: [
-    'inset 0 2px 1px rgba(255,255,255,0.13)',
-    'inset 0 -4px 8px rgba(0,0,0,0.45)',
-    '0 2px 0 rgba(0,0,0,0.55)',
-    '0 14px 24px -8px rgba(0,0,0,0.75)',
-  ].join(', '),
+  border: `1px solid ${K.line}`,
 })
 
 export function Sheet({ children }: { children: ReactNode }) {
@@ -62,7 +60,7 @@ export function Sheet({ children }: { children: ReactNode }) {
         overflow: 'hidden',
         fontFamily: DISPLAY,
         color: K.ink,
-        background: `radial-gradient(120% 60% at 20% 0%, #2c201d 0%, ${K.bg} 60%), ${K.bg}`,
+        background: `radial-gradient(120% 55% at 85% 0%, rgba(120,190,120,0.14) 0%, ${K.bg} 60%), ${K.bg}`,
       }}
     >
       {children}
@@ -82,33 +80,26 @@ export function HeaderTile({ member, kicker, date, badge }: { member: Member; ki
             padding: '5px 10px',
             borderRadius: 10,
             fontSize: 10.5,
-            fontWeight: 900,
+            fontWeight: 600,
             letterSpacing: '0.08em',
-            color: '#1a1311',
-            background: `linear-gradient(180deg, ${K.orange}, ${K.orangeDeep})`,
-            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.5), 0 3px 0 rgba(0,0,0,0.5)',
+            color: '#0d1606',
+            background: K.orange,
           }}
         >
           {badge}
         </div>
       )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <img src={markUrl} alt="" style={{ width: 46, height: 46, borderRadius: 13, boxShadow: '0 6px 12px rgba(0,0,0,0.5)' }} />
-        <span
-          style={{
-            fontSize: 32,
-            fontWeight: 900,
-            letterSpacing: '-0.02em',
-            color: K.orange,
-            textShadow: `0 2px 0 ${K.orangeDeep}, 0 5px 12px rgba(0,0,0,0.55)`,
-          }}
-        >
-          Fit Track
+        <span style={{ width: 34, height: 34, borderRadius: 10, border: `1px solid ${K.line}`, background: K.tileTop, display: 'grid', placeItems: 'center' }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={K.orange} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M2 12h4l3-8 4 16 3-8h6" />
+          </svg>
         </span>
+        <span style={{ fontSize: 14, fontWeight: 600, letterSpacing: '0.14em', color: K.ink }}>FIT TRACK</span>
       </div>
-      <div style={{ marginTop: 10, fontSize: 18, fontWeight: 900, letterSpacing: '0.02em', color: K.orange, textShadow: EMBOSS }}>{kicker}</div>
-      <div style={{ marginTop: 2, fontSize: 36, lineHeight: 1.05, fontWeight: 900, letterSpacing: '-0.02em', textShadow: EMBOSS }}>{member.name || 'Client'}</div>
-      <div style={{ marginTop: 6, fontSize: 15, fontWeight: 700, color: '#f4e6de', textShadow: EMBOSS }}>{date}</div>
+      <div style={{ marginTop: 16, fontFamily: MONO, fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: K.orange }}>{kicker}</div>
+      <div style={{ marginTop: 4, fontFamily: SERIF, fontStyle: 'italic', fontSize: 44, lineHeight: 1, letterSpacing: '-0.01em', color: '#dff5c4' }}>{member.name || 'Client'}</div>
+      <div style={{ marginTop: 8, fontSize: 14, color: K.soft }}>{date}</div>
     </div>
   )
 }
@@ -116,8 +107,8 @@ export function HeaderTile({ member, kicker, date, badge }: { member: Member; ki
 export function SectionTitle({ children, color }: { children: ReactNode; color: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '20px 4px 10px' }}>
-      <span style={{ width: 6, height: 18, borderRadius: 6, background: color, boxShadow: `0 0 10px ${color}66` }} />
-      <span style={{ fontSize: 16, fontWeight: 900, letterSpacing: '0.02em', textShadow: EMBOSS }}>{children}</span>
+      <span style={{ width: 6, height: 6, borderRadius: 6, background: color, boxShadow: `0 0 8px ${color}` }} />
+      <span style={{ fontFamily: MONO, fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: K.label }}>{children}</span>
     </div>
   )
 }
@@ -127,7 +118,7 @@ export function AutoLabel() {
     <span
       style={{
         fontSize: 9,
-        fontWeight: 800,
+        fontWeight: 500,
         letterSpacing: '0.12em',
         color: K.muted,
         border: `1px solid ${K.muted}66`,
@@ -148,13 +139,13 @@ function Footnote({ basis, line }: { basis: string | null; line: string }) {
           <b style={{ color: K.label }}>AUTO</b> targets are calculated by Fit Track, not typed. {basis.replace(/^Auto targets are worked out from /, 'They come from ')}
         </div>
       )}
-      <div style={{ marginTop: 16, textAlign: 'center', fontSize: 13, fontWeight: 700, color: K.label, textShadow: EMBOSS }}>{line}</div>
+      <div style={{ marginTop: 16, textAlign: 'center', fontSize: 13, fontWeight: 500, color: K.label, textShadow: EMBOSS }}>{line}</div>
     </>
   )
 }
 
-export const capLabel: CSSProperties = { fontSize: 12.5, fontWeight: 800, letterSpacing: '0.04em', color: K.label, textTransform: 'uppercase' }
-export const bigValue: CSSProperties = { fontSize: 27, fontWeight: 900, letterSpacing: '-0.01em', color: K.ink, textShadow: EMBOSS, lineHeight: 1.1 }
+export const capLabel: CSSProperties = { fontFamily: MONO, fontSize: 10.5, letterSpacing: '0.08em', color: K.label, textTransform: 'uppercase' }
+export const bigValue: CSSProperties = { fontSize: 28, fontWeight: 500, letterSpacing: '-0.03em', color: K.ink, lineHeight: 1.1 }
 
 /* ---------- Morning ---------- */
 
@@ -168,7 +159,7 @@ export const PlanCard = forwardRef<HTMLDivElement, { member: Member; date: strin
           {plan.focus?.trim() && (
             <div style={{ ...clay(20), marginTop: 14, padding: '12px 16px' }}>
               <div style={capLabel}>Focus</div>
-              <div style={{ marginTop: 3, fontSize: 17, fontWeight: 800, lineHeight: 1.3, textShadow: EMBOSS }}>{plan.focus.trim()}</div>
+              <div style={{ marginTop: 3, fontSize: 17, fontWeight: 500, lineHeight: 1.3, textShadow: EMBOSS }}>{plan.focus.trim()}</div>
             </div>
           )}
 
@@ -190,16 +181,15 @@ export const PlanCard = forwardRef<HTMLDivElement, { member: Member; date: strin
               <SectionTitle color={K.teal}>HABITS</SectionTitle>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 9, padding: '0 4px' }}>
                 {review.habits.map((h) => (
-                  <div key={h.id} style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 15.5, fontWeight: 700, textShadow: EMBOSS }}>
+                  <div key={h.id} style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 15.5, fontWeight: 500, textShadow: EMBOSS }}>
                     <span
                       style={{
                         width: 22,
                         height: 22,
                         flexShrink: 0,
                         borderRadius: 7,
-                        border: `3px solid ${K.teal}`,
-                        background: 'rgba(47,194,176,0.10)',
-                        boxShadow: 'inset 0 2px 2px rgba(0,0,0,0.4), 0 2px 0 rgba(0,0,0,0.5)',
+                        border: `1.5px solid ${K.teal}`,
+                        background: 'rgba(110,231,183,0.10)',
                       }}
                     />
                     {h.label}
@@ -226,11 +216,11 @@ function StatusChip({ status }: { status: GoalStatus }) {
         padding: '4px 9px',
         borderRadius: 9,
         fontSize: 10,
-        fontWeight: 900,
+        fontWeight: 600,
         letterSpacing: '0.08em',
-        color: status === 'open' ? K.muted : '#1a1311',
+        color: status === 'open' ? K.muted : '#0d1606',
         background: status === 'open' ? 'rgba(255,255,255,0.06)' : `linear-gradient(180deg, ${s.color}, ${s.color}cc)`,
-        boxShadow: status === 'open' ? 'none' : 'inset 0 1px 0 rgba(255,255,255,0.5), 0 2px 0 rgba(0,0,0,0.5)',
+        boxShadow: 'none',
       }}
     >
       {s.word}
@@ -251,7 +241,7 @@ function GoalTile({ row }: { row: GoalRow }) {
       </div>
       <div style={{ marginTop: 4, display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
         <span style={bigValue}>{row.actual}</span>
-        <span style={{ textAlign: 'right', fontSize: 12, fontWeight: 700, color: K.muted, lineHeight: 1.35 }}>
+        <span style={{ textAlign: 'right', fontSize: 12, fontWeight: 500, color: K.muted, lineHeight: 1.35 }}>
           goal {row.target}
           {row.gap && (
             <>
@@ -272,10 +262,10 @@ export function ScoreOrb({ value, color }: { value: number | null; color: string
   const r = (size - stroke) / 2 - 2
   const c = 2 * Math.PI * r
   return (
-    <div style={{ position: 'relative', width: size, height: size, flexShrink: 0, borderRadius: 999, boxShadow: '0 12px 22px -6px rgba(0,0,0,0.8)' }}>
+    <div style={{ position: 'relative', width: size, height: size, flexShrink: 0, borderRadius: 999, boxShadow: 'none' }}>
       <svg width={size} height={size} style={{ position: 'absolute', inset: 0 }}>
         <circle cx={size / 2} cy={size / 2} r={r + stroke / 2 + 1} fill={K.tileTop} />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(0,0,0,0.45)" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#1c2a22" strokeWidth={stroke} />
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -289,9 +279,8 @@ export function ScoreOrb({ value, color }: { value: number | null; color: string
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
         <circle cx={size / 2} cy={size / 2} r={r - stroke / 2 - 2} fill={K.tileBottom} />
-        <ellipse cx={size / 2} cy={size * 0.32} rx={size * 0.22} ry={size * 0.08} fill="rgba(255,255,255,0.08)" />
       </svg>
-      <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 34, fontWeight: 900, textShadow: EMBOSS }}>
+      <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 34, fontWeight: 500, letterSpacing: '-0.03em' }}>
         {value ?? '—'}
       </div>
     </div>
@@ -332,8 +321,8 @@ export const ReportCard = forwardRef<
           <ScoreOrb value={body.score} color={scoreColor} />
           <div>
             <div style={capLabel}>Body score</div>
-            <div style={{ marginTop: 2, fontSize: 24, fontWeight: 900, color: scoreColor, textShadow: EMBOSS }}>{body.label}</div>
-            <div style={{ marginTop: 4, fontSize: 13, fontWeight: 700, color: '#f4e6de' }}>
+            <div style={{ marginTop: 2, fontSize: 24, fontWeight: 600, color: scoreColor, textShadow: EMBOSS }}>{body.label}</div>
+            <div style={{ marginTop: 4, fontSize: 13, fontWeight: 500, color: K.soft }}>
               {review && review.total > 0 ? `${review.done} of ${review.total} goals met` : `Load ${body.load}`}
             </div>
           </div>
@@ -355,7 +344,7 @@ export const ReportCard = forwardRef<
             <SectionTitle color={K.teal}>HABITS</SectionTitle>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 9, padding: '0 4px' }}>
               {review.habits.map((h) => (
-                <div key={h.id} style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 15, fontWeight: 700, color: h.done ? K.ink : K.muted, textShadow: EMBOSS }}>
+                <div key={h.id} style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 15, fontWeight: 500, color: h.done ? K.ink : K.muted, textShadow: EMBOSS }}>
                   <span
                     style={{
                       width: 22,
@@ -366,7 +355,7 @@ export const ReportCard = forwardRef<
                       alignItems: 'center',
                       justifyContent: 'center',
                       fontSize: 14,
-                      fontWeight: 900,
+                      fontWeight: 600,
                       color: '#0f2b27',
                       border: `3px solid ${h.done ? K.teal : K.muted}`,
                       background: h.done ? K.teal : 'transparent',
@@ -399,7 +388,7 @@ export const ReportCard = forwardRef<
             const warn = n !== undefined && (r.goodHigh ? n <= 3 : n >= 7)
             return (
               <div key={r.key}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 800 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 500 }}>
                   <span>{r.label}</span>
                   <span style={{ color: n === undefined ? K.muted : warn ? K.missed : K.label }}>{n === undefined ? 'not rated' : `${n}/10 · ${ratingBand(n)}`}</span>
                 </div>
@@ -418,7 +407,7 @@ export const ReportCard = forwardRef<
             )
           })}
           {notes.trim() && (
-            <div style={{ marginTop: 2, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.08)', fontSize: 13, lineHeight: 1.45, fontStyle: 'italic', color: '#f4e6de' }}>
+            <div style={{ marginTop: 2, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.08)', fontSize: 13, lineHeight: 1.45, fontStyle: 'italic', color: K.soft }}>
               “{notes.trim()}”
             </div>
           )}
@@ -429,7 +418,7 @@ export const ReportCard = forwardRef<
             <SectionTitle color={K.met}>FOR TOMORROW</SectionTitle>
             <div style={{ ...clay(20), padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
               {body.advice.map((a) => (
-                <div key={a} style={{ fontSize: 13.5, fontWeight: 700, lineHeight: 1.45 }}>
+                <div key={a} style={{ fontSize: 13.5, fontWeight: 500, lineHeight: 1.45 }}>
                   {a}
                 </div>
               ))}

@@ -21,45 +21,46 @@ import { useResolvedTheme } from '@/lib/theme'
  */
 const THEMES = {
   dark: {
-    surface: '#1c110e',
-    grid: 'rgba(255,255,255,0.08)',
-    axis: '#c9aaa0',
-    text: '#fbeee8',
-    muted: '#c9aaa0',
-    tooltip: 'rgba(30,17,14,0.94)',
-    accent: '#ef564b',
-    series: ['#e04f45', '#3f8fe6', '#0f9d83', '#9d70ec', '#b0861a'],
+    surface: '#0d1511',
+    grid: 'rgba(160,200,170,0.08)',
+    axis: '#8d9c93',
+    text: '#e8efe9',
+    muted: '#8d9c93',
+    tooltip: 'rgba(13,21,17,0.96)',
+    accent: '#c8f26a',
+    series: ['#c8f26a', '#7cc4ff', '#6ee7b7', '#b4a7ff', '#f2b45a'],
   },
+  /** The app is dark only since the Dec 2026 redesign; kept so older callers still work. */
   light: {
-    surface: '#fffaf5',
-    grid: 'rgba(42,20,16,0.08)',
-    axis: '#6b4f47',
-    text: '#2a1410',
-    muted: '#6b4f47',
-    tooltip: 'rgba(255,251,247,0.95)',
-    accent: '#d2463c',
-    series: ['#d2463c', '#1d6fd1', '#0f8a6a', '#7c4dd6', '#a8750f'],
+    surface: '#0d1511',
+    grid: 'rgba(160,200,170,0.08)',
+    axis: '#8d9c93',
+    text: '#e8efe9',
+    muted: '#8d9c93',
+    tooltip: 'rgba(13,21,17,0.96)',
+    accent: '#c8f26a',
+    series: ['#c8f26a', '#7cc4ff', '#6ee7b7', '#b4a7ff', '#f2b45a'],
   },
   paper: {
     surface: '#ffffff',
-    grid: '#e8e2df',
-    axis: '#5f5450',
-    text: '#1a1210',
-    muted: '#5f5450',
+    grid: '#e3e8e4',
+    axis: '#55615a',
+    text: '#0d1511',
+    muted: '#55615a',
     tooltip: '#ffffff',
-    accent: '#c2392f',
-    series: ['#c2392f', '#1d6fd1', '#0f8a6a', '#7c4dd6', '#a8750f'],
+    accent: '#3f6212',
+    series: ['#3f6212', '#1d6fd1', '#0f8a6a', '#6d4fd0', '#a8750f'],
   },
   /** The weekly and monthly report: a dark sheet, sized for A4 like paper. */
   report: {
-    surface: '#1b1412',
-    grid: 'rgba(255,255,255,0.08)',
-    axis: '#bfa69d',
-    text: '#fbeee8',
-    muted: '#bfa69d',
-    tooltip: '#1b1412',
-    accent: '#ff7a66',
-    series: ['#ff7a66', '#5aa9ff', '#3fd0a4', '#b79cff', '#f5c451'],
+    surface: '#0d1511',
+    grid: 'rgba(160,200,170,0.08)',
+    axis: '#8d9c93',
+    text: '#e8efe9',
+    muted: '#8d9c93',
+    tooltip: '#0d1511',
+    accent: '#c8f26a',
+    series: ['#c8f26a', '#7cc4ff', '#6ee7b7', '#b4a7ff', '#f2b45a'],
   },
 } as const
 
@@ -187,9 +188,9 @@ function ChartFrame({
     <figure
       className={
         theme === 'paper'
-          ? 'chart-frame m-0 rounded-lg border border-[#dfe2dc] bg-white p-3'
+          ? 'chart-frame m-0 rounded-lg border border-[#e3e8e4] bg-white p-3'
           : theme === 'report'
-            ? 'chart-frame m-0 rounded-xl border border-white/8 bg-[#1b1412] p-3'
+            ? 'chart-frame m-0 rounded-xl border border-[#1c2a22] bg-[#0d1511] p-3'
             : 'chart-frame glass spotlight m-0 rounded-2xl p-4'
       }
     >
@@ -199,8 +200,8 @@ function ChartFrame({
             theme === 'paper'
               ? 'text-xs font-semibold text-[#101214]'
               : theme === 'report'
-                ? 'text-xs font-bold text-[#fbeee8]'
-                : 'font-display text-sm font-extrabold'
+                ? 'text-xs font-medium text-[#e8efe9]'
+                : 'font-display text-sm font-medium'
           }
         >
           {title}
@@ -208,7 +209,7 @@ function ChartFrame({
         {subtitle && (
           <div
             className={
-              theme === 'paper' ? 'text-[10px] text-[#5d666d]' : theme === 'report' ? 'text-[10px] text-[#bfa69d]' : 'text-xs text-muted-foreground'
+              theme === 'paper' ? 'text-[10px] text-[#5d666d]' : theme === 'report' ? 'text-[10px] text-[#8d9c93]' : 'text-xs text-muted-foreground'
             }
           >
             {subtitle}
