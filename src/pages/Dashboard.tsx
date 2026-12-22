@@ -1,4 +1,4 @@
-import { ArrowRight, BedDouble, CircleCheck, CircleDashed, ClipboardCheck, Cloud, Dumbbell, HeartPulse, KeyRound, Minus, PartyPopper, PersonStanding, Sparkles, Target, TrendingDown, TrendingUp, Utensils, X, type LucideIcon } from 'lucide-react'
+import { ArrowRight, CircleCheck, CircleDashed, ClipboardCheck, Cloud, Dumbbell, KeyRound, PartyPopper, Sparkles, Target, Utensils, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { LogoMark } from '@/components/brand/Logo'
@@ -8,25 +8,12 @@ import { Field } from '@/components/shared/fields'
 import { GOAL_ICONS, GoalMeter, goalStatus, goalValueLine, toneClass } from '@/components/shared/goals'
 import { LoadPanel } from '@/components/load/LoadPanel'
 import { Panel, SectionHeading, StatTile } from '@/components/shared/page'
+import { PlanCard, RoadCard, StrengthCard, TodayHero, TodayStats } from '@/components/today/TodayStory'
 import { ProgressRing } from '@/components/shared/ProgressRing'
 import { Segmented } from '@/components/shared/Segmented'
 import { Button, buttonVariants } from '@/components/ui/button'
-import {
-  DAY_LONG,
-  DAY_SHORT,
-  dayIndexOf,
-  formatDate,
-  fromDateKey,
-  greeting,
-  isoWeekNumber,
-  monthKeyOfWeek,
-  monthLabel,
-  todayKey,
-  weekKeyOf,
-  weekRangeLabel,
-} from '@/lib/dates'
+import { DAY_LONG, DAY_SHORT, dayIndexOf, isoWeekNumber, monthKeyOfWeek, monthLabel, weekKeyOf, weekRangeLabel } from '@/lib/dates'
 import { reportReadiness, smartFocus } from '@/lib/focus'
-import { bodyHero, fuelHero, recovery, trainHero, type HeroMetric, type TrendWord } from '@/lib/insights'
 import { overallScore, resolveGoals, type ResolvedGoal } from '@/lib/goals'
 import {
   dayBurn,
@@ -146,111 +133,6 @@ function SyncNudge() {
   )
 }
 
-const TREND_TEXT: Record<'activity' | 'body', Record<TrendWord, string>> = {
-  activity: { 'above usual': 'Above your usual', steady: 'Steady with your usual', 'below usual': 'Below your usual', new: 'Building your baseline' },
-  body: { 'above usual': 'Rising over 4 weeks', steady: 'Steady over 4 weeks', 'below usual': 'Falling over 4 weeks', new: 'Building your baseline' },
-}
-
-/** One of the three headline cards: ring, number, plain-word trend, one next step. */
-function HeroCard({
-  title,
-  to,
-  icon: Icon,
-  color,
-  metric,
-  kind = 'activity',
-}: {
-  title: string
-  to: string
-  icon: LucideIcon
-  color: string
-  metric: HeroMetric
-  kind?: 'activity' | 'body'
-}) {
-  const TrendIcon = metric.trend === 'above usual' ? TrendingUp : metric.trend === 'below usual' ? TrendingDown : Minus
-  // Falling body fat is the win; for activity, above usual is.
-  const good = kind === 'body' ? metric.trend === 'below usual' : metric.trend !== 'below usual'
-  return (
-    <Link to={to} className="glass lift group flex h-full flex-col gap-4 rounded-3xl p-5 transition-transform duration-200">
-      <div className="flex items-center justify-between">
-        <span className="flex items-center gap-2 text-sm font-bold" style={{ color }}>
-          <Icon className="size-4" aria-hidden />
-          {title}
-        </span>
-        <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
-      </div>
-      <div className="flex items-center gap-4">
-        <ProgressRing value={metric.pct ?? 0} size={92} stroke={9} color={color} label={`${title} progress`}>
-          <span className="text-sm font-black tabular-nums">{metric.pct === null ? '—' : `${Math.round(metric.pct)}%`}</span>
-        </ProgressRing>
-        <div className="min-w-0">
-          <div className="font-display text-4xl leading-none font-black tracking-tight tabular-nums">{metric.value}</div>
-          <div className="mt-1 text-xs font-semibold text-muted-foreground">{metric.unit}</div>
-          <div className="mt-0.5 text-xs text-muted-foreground">{metric.caption}</div>
-        </div>
-      </div>
-      <div className="mt-auto flex flex-col gap-1.5 border-t border-border pt-3 text-xs">
-        <span className={cn('flex items-center gap-1.5 font-semibold', metric.trend === 'new' ? 'text-muted-foreground' : good ? 'text-success' : 'text-warning')}>
-          <TrendIcon className="size-3.5" aria-hidden />
-          {TREND_TEXT[kind][metric.trend]}
-        </span>
-        <span className="text-foreground">{metric.action}</span>
-      </div>
-    </Link>
-  )
-}
-
-/** Sleep and resting heart rate, against your own usual: the recovery side of the day. */
-function RecoveryStrip() {
-  const member = useMember()
-  const r = recovery(member)
-  const word = (t: TrendWord, lowerIsBetter = false) =>
-    t === 'new' ? '' : t === 'steady' ? 'usual' : (t === 'above usual') !== lowerIsBetter ? 'above usual' : 'below usual'
-  return (
-    <section aria-label="Recovery" className="glass mb-8 flex flex-col gap-3 rounded-3xl p-4 sm:flex-row sm:items-center sm:gap-6 md:px-6">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <div className="flex items-center gap-2.5">
-          <BedDouble className="size-5 text-cardio" aria-hidden />
-          <div>
-            <div className="font-display text-xl leading-none font-black tabular-nums">{r.sleep === null ? '—' : `${r.sleep} h`}</div>
-            <div className="text-[11px] text-muted-foreground">
-              sleep{r.sleep7 !== null ? ` · 7-day avg ${r.sleep7} h` : ''}
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center gap-2.5">
-          <HeartPulse className="size-5 text-train" aria-hidden />
-          <div>
-            <div className="font-display text-xl leading-none font-black tabular-nums">{r.rhr === null ? '—' : `${r.rhr} bpm`}</div>
-            <div className="text-[11px] text-muted-foreground">
-              resting HR{r.rhr7 !== null ? ` · 7-day avg ${r.rhr7}` : ''}{word(r.rhrTrend) ? ` · ${word(r.rhrTrend)}` : ''}
-            </div>
-          </div>
-        </div>
-        {r.recoveryScore !== null && (
-          <div className="flex items-center gap-2.5">
-            <ProgressRing
-              value={r.recoveryScore}
-              size={44}
-              stroke={5}
-              label="Recovery"
-              color={r.recoveryScore >= 67 ? 'var(--success)' : r.recoveryScore >= 34 ? 'var(--warning)' : 'var(--destructive)'}
-            >
-              <span className="text-[11px] font-black tabular-nums">{r.recoveryScore}</span>
-            </ProgressRing>
-            <div>
-              <div className="font-display text-xl leading-none font-black tabular-nums">{r.recoveryScore}%</div>
-              <div className="text-[11px] text-muted-foreground">recovery{r.hrv !== null ? ` · HRV ${r.hrv} ms` : ''}</div>
-            </div>
-          </div>
-        )}
-      </div>
-      <p className="text-sm font-semibold sm:ml-auto sm:text-right">{r.note}</p>
-    </section>
-  )
-}
-
-/** Today's post-training check-in: its body score, and whether it has gone to the trainer. */
 function CheckInCard() {
   const member = useMember()
   const week = weekKeyOf()
@@ -370,7 +252,6 @@ export function Dashboard() {
   const macros = weekMacros(data)
   const focus = smartFocus(member, week)
   const readiness = reportReadiness(member, week)
-  const firstName = member.name.trim().split(/\s+/)[0] || 'there'
 
   const chartData = DAY_INDEXES.map((d) => ({
     label: DAY_SHORT[d - 1],
@@ -407,29 +288,13 @@ export function Dashboard() {
         syncAvailable && syncOff && <SyncNudge />
       )}
 
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="eyebrow">{greeting()}, {firstName}</p>
-          <h1 className="mt-1 font-display text-4xl leading-none font-black tracking-tight md:text-5xl">Today</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {DAY_LONG[dayIndexOf() - 1]}, {formatDate(fromDateKey(todayKey()))}
-          </p>
-        </div>
-      </header>
-
-      <section aria-label="Today at a glance" className="mb-8 grid gap-3 md:grid-cols-3">
-        <Reveal index={0} className="h-full">
-          <HeroCard title="Train" to="/fitness" icon={Dumbbell} color="var(--train)" metric={trainHero(member)} />
-        </Reveal>
-        <Reveal index={1} className="h-full">
-          <HeroCard title="Fuel" to="/nutrition" icon={Utensils} color="var(--fuel)" metric={fuelHero(member)} />
-        </Reveal>
-        <Reveal index={2} className="h-full">
-          <HeroCard title="Body" to="/progress" icon={PersonStanding} color="var(--body)" metric={bodyHero(member)} kind="body" />
-        </Reveal>
-      </section>
-
-      <RecoveryStrip />
+      <TodayHero member={member} />
+      <TodayStats member={member} />
+      <div className="mb-4 grid gap-3 lg:grid-cols-[1.35fr_0.65fr]">
+        <RoadCard member={member} />
+        <PlanCard member={member} />
+      </div>
+      <StrengthCard member={member} />
 
       <section aria-label="Training load and weight trend" className="mb-8">
         <LoadPanel member={member} />

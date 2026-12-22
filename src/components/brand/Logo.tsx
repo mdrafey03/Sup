@@ -2,37 +2,33 @@ import markUrl from '@/assets/logo-mark.png'
 import wordmarkUrl from '@/assets/logo-wordmark.png'
 import { cn } from '@/lib/utils'
 
-/** Aspect ratio of the wordmark stencil, so its box always fits the letters. */
-const WORDMARK_RATIO = 569 / 120
-
+/** The mark: a lime pulse line on a dark tile. */
 export function LogoMark({ className }: { className?: string }) {
   return (
-    <img
-      src={markUrl}
-      alt=""
-      width={40}
-      height={40}
-      draggable={false}
-      className={cn('size-10 shrink-0 rounded-[11px] shadow-[0_6px_18px_-8px_rgb(0_0_0/0.35)]', className)}
-    />
+    <span
+      aria-hidden
+      className={cn('grid size-10 shrink-0 place-items-center rounded-[11px] border border-border bg-[var(--panel-2)]', className)}
+    >
+      <svg viewBox="0 0 24 24" className="size-[58%]" fill="none" stroke="var(--volt)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M2 12h4l3-8 4 16 3-8h6" />
+      </svg>
+    </span>
   )
 }
 
-/** The “Fit Track” lettering, coloured per theme through a stencil. */
+/** The name, set in the app's own type. `height` keeps older call sites sized as before. */
 export function Wordmark({ height = 22, className }: { height?: number; className?: string }) {
   return (
     <span
       role="img"
       aria-label="Fit Track"
-      className={cn('wordmark', className)}
-      style={{
-        height,
-        width: Math.round(height * WORDMARK_RATIO),
-        WebkitMaskImage: `url(${wordmarkUrl})`,
-        maskImage: `url(${wordmarkUrl})`,
-      }}
-    />
+      className={cn('inline-block font-semibold whitespace-nowrap text-foreground', className)}
+      style={{ fontSize: Math.round(height * 0.68), letterSpacing: '0.14em', lineHeight: `${height}px` }}
+    >
+      FIT TRACK
+    </span>
   )
 }
 
+// Kept for places that still need an image (e.g. report exports).
 export { markUrl, wordmarkUrl }

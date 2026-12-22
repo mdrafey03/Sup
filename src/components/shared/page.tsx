@@ -1,6 +1,18 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
+/** "Strength progression" → Strength *progression*: the last word in the italic accent. */
+export function Accented({ text }: { text: string }) {
+  const at = text.trimEnd().lastIndexOf(' ')
+  if (at < 1) return <>{text}</>
+  return (
+    <>
+      {text.slice(0, at + 1)}
+      <span className="serif-accent">{text.slice(at + 1)}</span>
+    </>
+  )
+}
+
 export function PageHeader({
   eyebrow,
   title,
@@ -16,14 +28,11 @@ export function PageHeader({
     <header className="mb-7 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
       <div className="min-w-0">
         <p className="eyebrow inline-flex items-center gap-2">
-          <span className="relative flex size-2">
-            <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60" />
-            <span className="relative inline-flex size-2 rounded-full bg-primary" />
-          </span>
+          <span aria-hidden className="size-1.5 rounded-full bg-primary shadow-[0_0_10px_var(--volt)]" />
           {eyebrow}
         </p>
-        <h1 className="mt-2 font-display text-4xl leading-[1.05] font-black tracking-tight md:text-5xl">
-          <span className="text-gradient">{title}</span>
+        <h1 className="mt-3 font-display text-4xl leading-[1.02] font-semibold tracking-[-0.04em] md:text-6xl">
+          <Accented text={title} />
         </h1>
         {description && <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{description}</p>}
       </div>
@@ -46,9 +55,8 @@ export function SectionHeading({
   return (
     <div className={cn('mb-3 flex flex-wrap items-end justify-between gap-3', className)}>
       <div className="min-w-0">
-        <h2 className="flex items-center gap-2 font-display text-xl leading-tight font-extrabold">
-          <span aria-hidden className="h-5 w-1.5 rounded-full bg-brand-gradient glow" />
-          {title}
+        <h2 className="font-display text-xl leading-tight font-medium tracking-[-0.02em] md:text-2xl">
+          <Accented text={title} />
         </h2>
         {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
       </div>
@@ -82,8 +90,8 @@ export function StatTile({
 }) {
   return (
     <div className={cn('glass spotlight lift rounded-2xl p-4', className)}>
-      <div className="text-xs font-semibold text-muted-foreground">{label}</div>
-      <div className="mt-1.5 font-display text-3xl leading-none font-black tabular-nums">{value}</div>
+      <div className="label-mono">{label}</div>
+      <div className="mt-3 font-display text-4xl leading-none font-medium tracking-[-0.03em] tabular-nums">{value}</div>
       {note && <div className="mt-2 text-xs text-muted-foreground">{note}</div>}
     </div>
   )
@@ -100,7 +108,7 @@ export function EmptyState({
 }) {
   return (
     <div className="glass rounded-2xl border-dashed px-6 py-9 text-center">
-      <p className="font-display text-lg font-bold">{title}</p>
+      <p className="font-display text-lg font-medium">{title}</p>
       {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>

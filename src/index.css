@@ -1,15 +1,23 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/plus-jakarta-sans";
-@import "@fontsource-variable/montserrat";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-heading: 'Montserrat Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Montserrat Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+  --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+  /* The old screens ask for black (900) and extrabold (800) headings; the new look is
+     lighter and sharper, so those weights now draw at 600. */
+  --font-weight-black: 600;
+  --font-weight-extrabold: 600;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -51,107 +59,112 @@
 }
 
 /*
- * Two themes from one set of names. The brand runs from coral #ef564b to butter #f7ee9f.
- * Text on that gradient is deep brown: white on coral is only 3.4:1. Success stays green,
- * matching the logo, because red reads as a warning. Every text pairing was checked at
- * 4.5:1 or better against the surface it sits on (3:1 for large gradient headings).
+ * One theme: deep near-black green, a single lime accent (#c8f26a), quiet greys.
+ * Dark only for now (owner's choice, Dec 2026); .dark repeats the same values so older
+ * code that toggles the class changes nothing. Text pairs are 4.5:1 or better.
  */
 :root {
   --radius: 0.875rem;
-  /* One hue per area, used the same way on every screen. */
-  --train: #d2463c;
-  --fuel: #0f8a6a;
-  --body: #7c4dd6;
-  --cardio: #1d6fd1;
-  --grad-from: #ef564b;
-  --grad-mid: #f3a275;
-  --grad-to: #f7ee9f;
-  --tg-from: #c2392f;
-  --tg-to: #c75c12;
-  --background: #f8f3ee;
-  --background-2: #fffdfa;
-  --foreground: #2a1410;
-  --card: #ffffff;
-  --card-solid: #fffdfa;
-  --card-foreground: #2a1410;
-  --popover: rgb(255 251 247 / 0.92);
-  --popover-foreground: #2a1410;
-  --primary: #c2392f;
-  --primary-2: #c75c12;
-  --primary-foreground: #2b0d08;
-  --glow: 239 86 75;
-  --secondary: rgb(42 20 16 / 0.05);
-  --secondary-foreground: #2a1410;
-  --muted: rgb(42 20 16 / 0.07);
-  --muted-foreground: #6b4f47;
-  --accent: rgb(239 86 75 / 0.1);
-  --accent-foreground: #2a1410;
-  --success: #2e7d32;
-  --success-glow: 46 125 50;
-  --destructive: #b42318;
-  --warning: #8a4b00;
-  --border: rgb(42 20 16 / 0.1);
-  --input: rgb(42 20 16 / 0.16);
-  --field: rgb(255 255 255 / 0.74);
-  --ring: #c2392f;
-  --brand-text: #c2392f;
-  --glass-border: rgb(255 255 255 / 0.85);
-  --glass-highlight: rgb(255 255 255 / 0.9);
-  --glass-shadow: 0 1px 2px rgb(60 24 16 / 0.05), 0 14px 34px -14px rgb(120 40 20 / 0.18);
-  --glass-blur: 18px;
-  --orb-1: #ffc2b3;
-  --orb-2: #fbe7b0;
-  --orb-3: #f9d2b8;
-  --orb-4: #fff3cc;
-  --orb-opacity: 0.35;
-  --grid-line: transparent;
+  /* One hue per area, kept quiet so lime stays the single accent. */
+  --train: #c8f26a;
+  --fuel: #6ee7b7;
+  --body: #b4a7ff;
+  --cardio: #7cc4ff;
+  --volt: #c8f26a;
+  --volt-dim: #8fb14a;
+  --volt-soft: #dff5c4;
+  --grad-from: #c8f26a;
+  --grad-mid: #c8f26a;
+  --grad-to: #c8f26a;
+  --tg-from: #e8efe9;
+  --tg-to: #e8efe9;
+  --background: #060a08;
+  --background-2: #0a110d;
+  --foreground: #e8efe9;
+  --card: #0d1511;
+  --card-solid: #0d1511;
+  --panel-2: #111b16;
+  --card-foreground: #e8efe9;
+  --popover: rgb(13 21 17 / 0.96);
+  --popover-foreground: #e8efe9;
+  --primary: #c8f26a;
+  --primary-2: #8fb14a;
+  --primary-foreground: #0d1606;
+  --glow: 200 242 106;
+  --secondary: rgb(255 255 255 / 0.04);
+  --secondary-foreground: #e8efe9;
+  --muted: rgb(255 255 255 / 0.05);
+  --muted-foreground: #8d9c93;
+  --accent: rgb(200 242 106 / 0.08);
+  --accent-foreground: #e8efe9;
+  --success: #9be564;
+  --success-glow: 155 229 100;
+  --destructive: #ff7a6b;
+  --warning: #f2b45a;
+  --border: #1c2a22;
+  --input: #26372d;
+  --field: rgb(255 255 255 / 0.03);
+  --ring: #c8f26a;
+  --brand-text: #c8f26a;
+  --line-2: #26372d;
+  --glass-border: #1c2a22;
+  --glass-highlight: rgb(255 255 255 / 0.03);
+  --glass-shadow: 0 1px 0 rgb(255 255 255 / 0.02) inset;
+  --glass-blur: 14px;
+  --grid-line: rgb(120 170 140 / 0.06);
   --grain-opacity: 0;
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 .dark {
-  --train: #ff7a66;
-  --fuel: #3fd0a4;
-  --body: #b79cff;
-  --cardio: #5aa9ff;
-  --tg-from: #ef564b;
-  --tg-to: #f7ee9f;
-  --background: #140b09;
-  --background-2: #2a130e;
-  --foreground: #fbeee8;
-  --card: #1a1210;
-  --card-solid: #1c110e;
-  --card-foreground: #fbeee8;
-  --popover: rgb(30 17 14 / 0.94);
-  --popover-foreground: #fbeee8;
-  --primary: #ff8a73;
-  --primary-2: #f7c98a;
-  --primary-foreground: #2b0d08;
-  --glow: 239 86 75;
-  --secondary: rgb(255 255 255 / 0.06);
-  --secondary-foreground: #fbeee8;
-  --muted: rgb(255 255 255 / 0.07);
-  --muted-foreground: #c9aaa0;
-  --accent: rgb(239 86 75 / 0.14);
-  --accent-foreground: #fbeee8;
-  --success: #6dd58c;
-  --success-glow: 109 213 140;
-  --destructive: #ff8a80;
-  --warning: #ffb020;
-  --border: rgb(255 255 255 / 0.09);
-  --input: rgb(255 255 255 / 0.15);
-  --field: rgb(255 255 255 / 0.045);
-  --ring: #ff8a73;
-  --brand-text: #ef564b;
-  --glass-border: rgb(255 255 255 / 0.1);
-  --glass-highlight: rgb(255 255 255 / 0.07);
-  --glass-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 18px 44px -18px rgb(0 0 0 / 0.7);
-  --orb-1: #ef564b;
-  --orb-2: #f59e6b;
-  --orb-3: #c2410c;
-  --orb-4: #f7ee9f;
-  --orb-opacity: 0.16;
-  --grid-line: transparent;
+  --radius: 0.875rem;
+  /* One hue per area, kept quiet so lime stays the single accent. */
+  --train: #c8f26a;
+  --fuel: #6ee7b7;
+  --body: #b4a7ff;
+  --cardio: #7cc4ff;
+  --volt: #c8f26a;
+  --volt-dim: #8fb14a;
+  --volt-soft: #dff5c4;
+  --grad-from: #c8f26a;
+  --grad-mid: #c8f26a;
+  --grad-to: #c8f26a;
+  --tg-from: #e8efe9;
+  --tg-to: #e8efe9;
+  --background: #060a08;
+  --background-2: #0a110d;
+  --foreground: #e8efe9;
+  --card: #0d1511;
+  --card-solid: #0d1511;
+  --panel-2: #111b16;
+  --card-foreground: #e8efe9;
+  --popover: rgb(13 21 17 / 0.96);
+  --popover-foreground: #e8efe9;
+  --primary: #c8f26a;
+  --primary-2: #8fb14a;
+  --primary-foreground: #0d1606;
+  --glow: 200 242 106;
+  --secondary: rgb(255 255 255 / 0.04);
+  --secondary-foreground: #e8efe9;
+  --muted: rgb(255 255 255 / 0.05);
+  --muted-foreground: #8d9c93;
+  --accent: rgb(200 242 106 / 0.08);
+  --accent-foreground: #e8efe9;
+  --success: #9be564;
+  --success-glow: 155 229 100;
+  --destructive: #ff7a6b;
+  --warning: #f2b45a;
+  --border: #1c2a22;
+  --input: #26372d;
+  --field: rgb(255 255 255 / 0.03);
+  --ring: #c8f26a;
+  --brand-text: #c8f26a;
+  --line-2: #26372d;
+  --glass-border: #1c2a22;
+  --glass-highlight: rgb(255 255 255 / 0.03);
+  --glass-shadow: 0 1px 0 rgb(255 255 255 / 0.02) inset;
+  --glass-blur: 14px;
+  --grid-line: rgb(120 170 140 / 0.06);
   --grain-opacity: 0;
   color-scheme: dark;
 }
@@ -177,7 +190,7 @@
   h2,
   h3 {
     font-family: var(--font-display);
-    letter-spacing: -0.025em;
+    letter-spacing: -0.03em;
   }
 
   ::selection {
@@ -207,29 +220,27 @@
  * for the navigation layer only (glass-strong), the way the best health apps use it.
  */
 @utility glass {
-  background-color: var(--card);
+  background: linear-gradient(180deg, var(--panel-2), var(--card));
   border: 1px solid var(--border);
   box-shadow: var(--glass-shadow);
 }
 
 /* Denser glass for navigation, which floats over moving content. */
 @utility glass-strong {
-  background-color: color-mix(in oklab, var(--card-solid) 72%, transparent);
+  background-color: rgb(6 10 8 / 0.78);
   border: 1px solid var(--glass-border);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
 }
 
+/* Headlines are plain light text now; the name kept for older screens. */
 @utility text-gradient {
-  background-image: linear-gradient(120deg, var(--tg-from) 10%, var(--tg-to) 95%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--foreground);
 }
 
+/* The accent fill (buttons, active tabs, highlights): solid lime with dark text. */
 @utility bg-brand-gradient {
-  background-image: linear-gradient(135deg, var(--grad-from), var(--grad-mid) 60%, var(--grad-to));
+  background-color: var(--volt);
 }
 
 @utility bg-success-gradient {
@@ -237,22 +248,39 @@
 }
 
 @utility glow {
-  box-shadow:
-    0 0 0 1px rgb(var(--glow) / 0.25),
-    0 10px 30px -8px rgb(var(--glow) / 0.55);
+  box-shadow: 0 0 0 1px rgb(var(--glow) / 0.22), 0 8px 26px -12px rgb(var(--glow) / 0.45);
 }
 
 @utility glow-text {
-  text-shadow: 0 0 24px rgb(var(--glow) / 0.45);
+  text-shadow: none;
+}
+
+/* The italic accent word in headings: "Strength *progression*". */
+@utility serif-accent {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--volt-soft);
+}
+
+/* Small uppercase labels in mono, like an instrument readout. */
+@utility label-mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
 }
 
 @layer components {
   .eyebrow {
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.14em;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--primary);
+    color: var(--muted-foreground);
   }
 
   /* A soft light that follows the pointer across a card. Position set from AppShell. */
@@ -307,11 +335,13 @@
     pointer-events: none;
     contain: strict;
     background:
-      radial-gradient(1200px 800px at 15% -10%, var(--background-2), transparent 60%),
+      radial-gradient(1200px 620px at 78% -12%, rgb(120 190 120 / 0.10), transparent 60%),
+      radial-gradient(900px 520px at -5% 30%, rgb(60 120 90 / 0.08), transparent 60%),
       var(--background);
   }
 
   .orb {
+    display: none;
     position: absolute;
     border-radius: 9999px;
     opacity: var(--orb-opacity);
@@ -364,7 +394,7 @@
       linear-gradient(var(--grid-line) 1px, transparent 1px),
       linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
     background-size: 56px 56px;
-    mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, black 30%, transparent 80%);
+    mask-image: radial-gradient(ellipse 70% 45% at 70% 0%, black 20%, transparent 75%);
   }
 
   .grain {
@@ -390,16 +420,9 @@
     right: -18%;
     top: -60%;
     border-radius: 9999px;
-    background: conic-gradient(
-      from 0deg,
-      rgb(239 86 75 / 0.55),
-      rgb(243 162 117 / 0.45),
-      transparent 40%,
-      rgb(247 238 159 / 0.45),
-      rgb(239 86 75 / 0.55)
-    );
-    filter: blur(60px);
-    opacity: 0.55;
+    background: radial-gradient(circle, rgb(140 220 160 / 0.35), transparent 65%);
+    filter: blur(40px);
+    opacity: 0.35;
     animation: spin 22s linear infinite;
   }
 

@@ -5,7 +5,7 @@ export type ThemePreference = 'system' | 'light' | 'dark'
 export type ResolvedTheme = 'light' | 'dark'
 
 const KEY = 'fittrack-theme'
-const THEME_COLOR: Record<ResolvedTheme, string> = { light: '#f8f3ee', dark: '#140b09' }
+const THEME_COLOR: Record<ResolvedTheme, string> = { light: '#060a08', dark: '#060a08' }
 
 const media =
   typeof window === 'undefined' ? null : window.matchMedia('(prefers-color-scheme: dark)')
@@ -19,8 +19,8 @@ function readPreference(): ThemePreference {
   }
 }
 
-const resolve = (preference: ThemePreference): ResolvedTheme =>
-  preference === 'system' ? (media?.matches ? 'dark' : 'light') : preference
+// The app is dark only (Dec 2026 redesign); the preference is kept for later.
+const resolve = (_preference: ThemePreference): ResolvedTheme => 'dark'
 
 function apply(theme: ResolvedTheme) {
   const root = document.documentElement

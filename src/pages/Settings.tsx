@@ -1,21 +1,17 @@
 import { Check, Download, Plus, ShieldCheck, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { BuddyFigure } from '@/components/buddy/BuddyFigure'
 import { confirmAction } from '@/components/shared/confirm'
-import { useBuddy } from '@/lib/buddy'
 import { Field } from '@/components/shared/fields'
 import { PageHeader, Panel, SectionHeading } from '@/components/shared/page'
 import { SyncPanel } from '@/components/sync/SyncPanel'
 import { WhoopPanel } from '@/components/whoop/WhoopPanel'
-import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
 import { applyBackup, memberPhotoIds, parseBackup } from '@/lib/backup'
 import { formatDate } from '@/lib/dates'
 import { downloadBackup } from '@/lib/download-backup'
 import { blankMember } from '@/lib/factory'
 import { storageEstimate } from '@/lib/storage/indexeddb'
-import { type ThemePreference, useTheme } from '@/lib/theme'
 import { useSync } from '@/lib/sync/runtime'
 import { cn } from '@/lib/utils'
 import { mutate, storage, useHub, useMember } from '@/store/hub'
@@ -78,62 +74,6 @@ function Devices() {
       <SectionHeading title="Devices" description="Sleep, resting heart rate, HRV and recovery fill in by themselves." />
       <WhoopPanel memberId={member.id} />
     </section>
-  )
-}
-
-function Appearance() {
-  const preference = useTheme((s) => s.preference)
-  const setPreference = useTheme((s) => s.setPreference)
-  return (
-    <section className="mt-8">
-      <SectionHeading title="Appearance" description="System follows your phone or computer's light and dark setting." />
-      <Panel className="flex flex-wrap items-center justify-between gap-3">
-        <span className="text-sm font-semibold">Theme</span>
-        <Segmented<ThemePreference>
-          label="Theme"
-          value={preference}
-          onChange={(value) => setPreference(value)}
-          options={[
-            { value: 'system', label: 'System' },
-            { value: 'light', label: 'Light' },
-            { value: 'dark', label: 'Dark' },
-          ]}
-        />
-      </Panel>
-      <BuddySetting />
-    </section>
-  )
-}
-
-/** The cartoon of you that walks in with reminders and cheers. */
-function BuddySetting() {
-  const enabled = useBuddy((s) => s.enabled)
-  const setEnabled = useBuddy((s) => s.setEnabled)
-  const call = useBuddy((s) => s.call)
-  return (
-    <Panel className="mt-3 flex flex-wrap items-center justify-between gap-3">
-      <span className="flex items-center gap-3">
-        <BuddyFigure pose="wave" className="h-14 w-auto shrink-0" />
-        <span>
-          <span className="block text-sm font-semibold">Cartoon buddy</span>
-          <span className="block text-xs text-muted-foreground">Walks in with reminders and cheers, based on today's goals.</span>
-        </span>
-      </span>
-      <span className="flex items-center gap-2">
-        <Button size="sm" variant="outline" onClick={call}>
-          Show him now
-        </Button>
-        <Segmented<'on' | 'off'>
-          label="Cartoon buddy"
-          value={enabled ? 'on' : 'off'}
-          onChange={(v) => setEnabled(v === 'on')}
-          options={[
-            { value: 'on', label: 'On' },
-            { value: 'off', label: 'Off' },
-          ]}
-        />
-      </span>
-    </Panel>
   )
 }
 
@@ -358,7 +298,6 @@ export function SettingsPage() {
       <SyncPanel />
       <Profile />
       <Devices />
-      <Appearance />
       <Members />
       <DataPanel />
     </>
