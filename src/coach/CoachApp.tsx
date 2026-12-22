@@ -5,7 +5,7 @@ import { UserButton } from '@clerk/react'
 import { Link, NavLink, Outlet, RouterProvider, createHashRouter } from 'react-router'
 import { BRAND } from '@/brand'
 import { Ambient } from '@/components/brand/Ambient'
-import { LogoMark, Wordmark } from '@/components/brand/Logo'
+import { Logo } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/brand/ThemeToggle'
 import { ViewSwitch } from '@/components/mode/ViewSwitch'
 import { EmptyState, PageHeader, Panel, StatTile } from '@/components/shared/page'
@@ -36,9 +36,8 @@ const NAV: { to: string; label: string; icon: LucideIcon }[] = [
 function Brand() {
   return (
     <div className="flex items-center gap-3">
-      <LogoMark />
       <span className="leading-none">
-        <Wordmark height={22} />
+        <Logo height={36} />
         <span className="mt-1.5 block text-[11px] font-medium text-muted-foreground">Coach · {BRAND.coachFirstName}</span>
       </span>
     </div>
@@ -89,7 +88,7 @@ function Shell() {
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="sticky top-0 z-30 px-3 pt-3 lg:hidden">
           <div className="glass-strong flex h-16 items-center justify-between gap-2 rounded-2xl px-3">
-            <LogoMark className="size-9" />
+            <Logo height={36} />
             <ViewSwitch />
             <span className="flex items-center gap-1">
               <ThemeToggle />

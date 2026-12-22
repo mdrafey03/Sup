@@ -162,7 +162,7 @@ export function MorningPlan({ member, week, day, dateLabel }: { member: Member; 
         <SectionHeading title="Send this morning" description="Your trainer sees what you've committed to. Tonight's report checks each one." />
         <SendBar
           what="today's goals"
-          fileName={`Fit Track goals ${dateLabel}`}
+          fileName={`KAIRIX goals ${dateLabel}`}
           text={planTextFor(member, dateLabel, plan, review)}
           sentAt={plan.sentAt}
           onSent={() => edit((p) => void (p.sentAt = new Date().toISOString()))}

@@ -354,7 +354,7 @@ export function CheckInPage() {
         />
         <SendBar
           what="tonight's report"
-          fileName={`Fit Track report ${snap.label}`}
+          fileName={`KAIRIX report ${snap.label}`}
           text={text}
           sentAt={checkIn.sentAt}
           onSent={markSent}

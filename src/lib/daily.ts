@@ -240,7 +240,7 @@ export function planText(member: Member, date: string, plan: DailyPlan, review: 
     for (const h of review.habits) lines.push(`⬜ ${h.label}`)
   }
   if (review.basis) lines.push('', `_✦ ${review.basis}_`)
-  lines.push('', '_Full report tonight · Fit Track_')
+  lines.push('', '_Full report tonight · KAIRIX_')
   return lines.join('\n')
 }
 

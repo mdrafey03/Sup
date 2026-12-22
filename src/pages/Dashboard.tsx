@@ -1,7 +1,7 @@
 import { ArrowRight, CircleCheck, CircleDashed, ClipboardCheck, Cloud, Dumbbell, KeyRound, PartyPopper, Sparkles, Target, Utensils, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { LogoMark } from '@/components/brand/Logo'
+import { LogoStacked } from '@/components/brand/Logo'
 import { DailyBarChart } from '@/components/charts/lazy'
 import { CountUp, Reveal } from '@/components/motion/motion'
 import { Field } from '@/components/shared/fields'
@@ -75,7 +75,7 @@ function WelcomeCard({ canSync }: { canSync: boolean }) {
     <Panel className="mb-5 flex flex-col gap-3 border-primary/40 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <h2 className="font-display text-lg font-extrabold">
-          {canSync ? 'Already using Fit Track on another device?' : 'Have data in the old tracker file?'}
+          {canSync ? 'Already using KAIRIX on another device?' : 'Have data in the old tracker file?'}
         </h2>
         <p className="text-sm text-muted-foreground">
           {canSync
@@ -336,7 +336,7 @@ export function Dashboard() {
             </>
           ) : (
             <div className="flex flex-col items-center gap-3 text-center">
-              <LogoMark className="size-16 rounded-[18px]" />
+              <LogoStacked width={180} />
               <Link to="/goals" className="text-sm font-semibold text-primary hover:underline">
                 Set targets to see your score
               </Link>

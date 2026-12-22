@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { LogoMark } from '@/components/brand/Logo'
 import { cn } from '@/lib/utils'
 
 /** "Strength progression" → Strength *progression*: the last word in the italic accent. */
@@ -107,7 +108,8 @@ export function EmptyState({
   action?: ReactNode
 }) {
   return (
-    <div className="glass rounded-2xl border-dashed px-6 py-9 text-center">
+    <div className="glass flex flex-col items-center rounded-2xl border-dashed px-6 py-9 text-center">
+      <LogoMark size={56} className="mb-4" />
       <p className="font-display text-lg font-medium">{title}</p>
       {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       {action && <div className="mt-4 flex justify-center">{action}</div>}

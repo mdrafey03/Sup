@@ -6,7 +6,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { toast } from 'sonner'
 import { Ambient } from '@/components/brand/Ambient'
 import { ViewSwitch } from '@/components/mode/ViewSwitch'
-import { LogoMark, Wordmark } from '@/components/brand/Logo'
+import { Logo } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/brand/ThemeToggle'
 import { EASE_OUT } from '@/components/motion/motion'
 import { Button } from '@/components/ui/button'
@@ -18,19 +18,10 @@ import { cn } from '@/lib/utils'
 import { useHub, useMember, useSelectedWeek } from '@/store/hub'
 import { NAV_GROUPS, NAV_ITEMS, PRIMARY_MOBILE, SECONDARY_MOBILE } from './nav'
 
-function Brand({ compact }: { compact?: boolean }) {
+function Brand(_props: { compact?: boolean }) {
   return (
-    <Link to="/" className={cn('group flex min-w-0 items-center', compact ? 'gap-2' : 'gap-3')} aria-label="Fit Track, home">
-      <LogoMark className={cn('transition-transform duration-300 group-hover:-rotate-6', compact && 'size-9')} />
-      {/* Logo, week switcher and controls need about 460px together, so phones show just the mark. */}
-      <span className={cn('min-w-0 leading-none', compact && 'hidden min-[460px]:block')}>
-        <Wordmark height={compact ? 18 : 22} />
-        {!compact && (
-          <span className="mt-1.5 block text-[11px] font-medium whitespace-nowrap text-muted-foreground">
-            Performance Hub
-          </span>
-        )}
-      </span>
+    <Link to="/" className="flex min-w-0 shrink-0 items-center" aria-label="KAIRIX, home">
+      <Logo height={36} />
     </Link>
   )
 }

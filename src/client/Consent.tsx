@@ -2,7 +2,7 @@ import { LoaderCircle, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Ambient } from '@/components/brand/Ambient'
-import { LogoMark, Wordmark } from '@/components/brand/Logo'
+import { Logo } from '@/components/brand/Logo'
 import { Button } from '@/components/ui/button'
 import { useLang, useT, type Lang } from '@/i18n'
 import type { StringKey } from '@/i18n/strings'
@@ -61,8 +61,7 @@ export function ConsentScreen() {
       <div className="relative mx-auto max-w-xl">
         <div className="mb-5 flex items-center justify-between">
           <span className="flex items-center gap-2.5">
-            <LogoMark className="size-9" />
-            <Wordmark height={17} />
+            <Logo height={36} />
           </span>
           <div role="group" aria-label={t('lang.label')} className="glass inline-flex rounded-xl p-1">
             {(['en', 'hi'] as Lang[]).map((l) => (

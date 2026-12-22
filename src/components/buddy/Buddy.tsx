@@ -225,7 +225,7 @@ export function BuddyHost() {
         </AnimatePresence>
         <button
           type="button"
-          aria-label={talking ? 'Show or hide what he said' : 'Fit Track buddy'}
+          aria-label={talking ? 'Show or hide what he said' : 'KAIRIX buddy'}
           onClick={() => talking && setBubble((b) => !b)}
           className="pointer-events-auto block w-[88px] drop-shadow-[0_10px_14px_rgba(0,0,0,0.35)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >

@@ -104,7 +104,7 @@ export function WhoopPanel({ memberId, isClient = false }: { memberId: string; i
     if (!link) return
     const ok = await confirmAction({
       title: 'Disconnect WHOOP?',
-      description: 'Fit Track stops receiving sleep and recovery from this band. Numbers already synced stay.',
+      description: 'KAIRIX stops receiving sleep and recovery from this band. Numbers already synced stay.',
       confirmLabel: 'Disconnect',
     })
     if (!ok) return
@@ -123,10 +123,10 @@ export function WhoopPanel({ memberId, isClient = false }: { memberId: string; i
 
   async function shareLink() {
     if (!link) return
-    const text = `Hi ${firstName}, please connect your WHOOP to Fit Track so I can track your sleep and recovery: ${link.authUrl}`
+    const text = `Hi ${firstName}, please connect your WHOOP to KAIRIX so I can track your sleep and recovery: ${link.authUrl}`
     const nav: Navigator = navigator
     if (typeof nav.share === 'function') {
-      await nav.share({ title: 'Connect WHOOP to Fit Track', text }).catch(() => {})
+      await nav.share({ title: 'Connect WHOOP to KAIRIX', text }).catch(() => {})
     } else {
       await nav.clipboard.writeText(text)
       toast.success('Link copied. Send it to your client.')

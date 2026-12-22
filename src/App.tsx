@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react'
+import { LogoStacked } from '@/components/brand/Logo'
 import { RouterProvider, createHashRouter, useRouteError } from 'react-router'
 import { AppShell } from '@/components/layout/AppShell'
 import { ConfirmHost } from '@/components/shared/confirm'
@@ -86,10 +87,9 @@ function PersonalApp() {
 
   if (status === 'loading') {
     return (
-      <div className="flex min-h-dvh items-center justify-center" role="status">
-        <span className="font-display text-xl tracking-widest text-muted-foreground uppercase">
-          Loading your hub
-        </span>
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-6" role="status">
+        <LogoStacked width="min(280px, 60vw)" />
+        <span className="label-mono">Loading</span>
       </div>
     )
   }
@@ -125,8 +125,9 @@ export function App() {
   const role = useMode((s) => s.role)
   const view = useMode((s) => s.view)
   const loading = (
-    <div className="flex min-h-dvh items-center justify-center" role="status">
-      <span className="font-display text-xl tracking-widest text-muted-foreground uppercase">Loading</span>
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-6" role="status">
+      <LogoStacked width="min(280px, 60vw)" />
+      <span className="label-mono">Loading</span>
     </div>
   )
   if (role === 'client')

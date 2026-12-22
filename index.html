@@ -6,9 +6,34 @@
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#060a08" />
-    <meta name="description" content="Fit Track: Rafey's personal performance hub for training, nutrition, supplements, physique, goals and weekly reports." />
+    <meta name="description" content="KAIRIX. Your moment. Earned. Training, nutrition, supplements, physique, goals and weekly reports." />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="KAIRIX" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- iOS launch images: shown before the app loads, so there is no white flash. -->
+    <link rel="apple-touch-startup-image" href="./splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)" />
+    <link rel="apple-touch-startup-image" href="./splash-1290x2796.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3)" />
+    <link rel="apple-touch-startup-image" href="./splash-1080x1920.png" />
+    <meta property="og:title" content="KAIRIX" />
+    <meta property="og:description" content="Your moment. Earned." />
+    <meta property="og:image" content="./social-share-1200x630.png" />
     <meta name="robots" content="noindex" />
-    <title>Fit Track | Rafey's Performance Hub</title>
+    <title>KAIRIX</title>
+    <style>
+      /* The page is dark from the very first frame. */
+      html, body { background: #060a08; }
+      #boot-splash {
+        position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center;
+        background: radial-gradient(60% 45% at 50% 42%, rgba(120, 170, 60, 0.16), transparent 70%), #060a08;
+        transition: opacity 180ms ease-out;
+      }
+      #boot-splash img { width: clamp(200px, 60vw, 460px); height: auto; animation: kx-in 520ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+      #boot-splash.kx-out { opacity: 0; pointer-events: none; }
+      @keyframes kx-in { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: scale(1); } }
+      @media (prefers-reduced-motion: reduce) { #boot-splash img { animation: none; } #boot-splash { transition: none; } }
+      @media print { #boot-splash { display: none; } }
+    </style>
     <script>
       // Dark only: set before first paint so the page never flashes light.
       document.documentElement.classList.add('dark')
@@ -16,6 +41,7 @@
     </script>
   </head>
   <body>
+    <div id="boot-splash" aria-hidden="true"><img src="./kairix-logo-stacked-on-dark.svg" alt="" /></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

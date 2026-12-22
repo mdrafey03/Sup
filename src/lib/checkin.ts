@@ -235,7 +235,7 @@ export function reportText(
   }
 
   lines.push('')
-  lines.push('_Sent from Fit Track_')
+  lines.push('_Sent from KAIRIX_')
   return lines.join('\n')
 }
 

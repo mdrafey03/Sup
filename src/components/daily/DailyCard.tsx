@@ -1,3 +1,4 @@
+import { logoUrl } from '@/components/brand/Logo'
 import { forwardRef, type CSSProperties, type ReactNode } from 'react'
 import type { BodyScore, DaySnapshot } from '@/lib/checkin'
 import { ratingBand } from '@/lib/checkin'
@@ -50,6 +51,16 @@ export const clay = (radius = 18): CSSProperties => ({
   border: `1px solid ${K.line}`,
 })
 
+/** The logo, bottom-right on every exported card. */
+function CardFooterLogo() {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10, marginTop: 18, paddingTop: 12, borderTop: `1px solid ${K.line}` }}>
+      <span style={{ fontFamily: MONO, fontSize: 10, letterSpacing: '0.08em', textTransform: 'uppercase', color: K.label }}>Your moment. Earned.</span>
+      <img src={logoUrl} alt="KAIRIX" width={120} height={27} style={{ display: 'block', height: 27, width: 120 }} />
+    </div>
+  )
+}
+
 export function Sheet({ children }: { children: ReactNode }) {
   return (
     <div
@@ -64,6 +75,7 @@ export function Sheet({ children }: { children: ReactNode }) {
       }}
     >
       {children}
+      <CardFooterLogo />
     </div>
   )
 }
@@ -89,14 +101,7 @@ export function HeaderTile({ member, kicker, date, badge }: { member: Member; ki
           {badge}
         </div>
       )}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <span style={{ width: 34, height: 34, borderRadius: 10, border: `1px solid ${K.line}`, background: K.tileTop, display: 'grid', placeItems: 'center' }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={K.orange} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M2 12h4l3-8 4 16 3-8h6" />
-          </svg>
-        </span>
-        <span style={{ fontSize: 14, fontWeight: 600, letterSpacing: '0.14em', color: K.ink }}>FIT TRACK</span>
-      </div>
+      <img src={logoUrl} alt="KAIRIX" width={142} height={32} style={{ display: 'block', height: 32, width: 142 }} />
       <div style={{ marginTop: 16, fontFamily: MONO, fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: K.orange }}>{kicker}</div>
       <div style={{ marginTop: 4, fontFamily: SERIF, fontStyle: 'italic', fontSize: 44, lineHeight: 1, letterSpacing: '-0.01em', color: '#dff5c4' }}>{member.name || 'Client'}</div>
       <div style={{ marginTop: 8, fontSize: 14, color: K.soft }}>{date}</div>
@@ -136,7 +141,7 @@ function Footnote({ basis, line }: { basis: string | null; line: string }) {
     <>
       {basis && (
         <div style={{ ...clay(16), marginTop: 18, padding: '10px 14px', fontSize: 10.5, lineHeight: 1.5, color: K.muted }}>
-          <b style={{ color: K.label }}>AUTO</b> targets are calculated by Fit Track, not typed. {basis.replace(/^Auto targets are worked out from /, 'They come from ')}
+          <b style={{ color: K.label }}>AUTO</b> targets are calculated by KAIRIX, not typed. {basis.replace(/^Auto targets are worked out from /, 'They come from ')}
         </div>
       )}
       <div style={{ marginTop: 16, textAlign: 'center', fontSize: 13, fontWeight: 500, color: K.label, textShadow: EMBOSS }}>{line}</div>
@@ -199,7 +204,7 @@ export const PlanCard = forwardRef<HTMLDivElement, { member: Member; date: strin
             </>
           )}
 
-          <Footnote basis={review.basis} line="Report at night with how each one went · Fit Track" />
+          <Footnote basis={review.basis} line="Report at night with how each one went · KAIRIX" />
         </Sheet>
       </div>
     )
@@ -426,7 +431,7 @@ export const ReportCard = forwardRef<
           </>
         )}
 
-        <Footnote basis={review?.basis ?? null} line="Sent from Fit Track" />
+        <Footnote basis={review?.basis ?? null} line="Sent from KAIRIX" />
       </Sheet>
     </div>
   )

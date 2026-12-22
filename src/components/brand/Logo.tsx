@@ -1,34 +1,68 @@
-import markUrl from '@/assets/logo-mark.png'
-import wordmarkUrl from '@/assets/logo-wordmark.png'
+import logoUrl from '@/assets/kairix-logo-on-dark.svg'
+import logoLightUrl from '@/assets/kairix-logo.svg'
+import stackedUrl from '@/assets/kairix-logo-stacked-on-dark.svg'
+import symbolUrl from '@/assets/kairix-symbol-on-dark.svg'
+import symbolLightUrl from '@/assets/kairix-symbol.svg'
 import { cn } from '@/lib/utils'
 
-/** The mark: a lime pulse line on a dark tile. */
-export function LogoMark({ className }: { className?: string }) {
+/**
+ * The KAIRIX logo, from the brand kit (kairix-site/brand/out). Always the supplied
+ * artwork at its own proportions: never stretched, recoloured or set on a busy background.
+ */
+
+/** Width ÷ height of each artwork, from its viewBox. */
+const LOGO_RATIO = 550.19 / 123.73
+const STACKED_RATIO = 401.86 / 307.21
+
+/** The symbol alone: the K. Square. */
+export function LogoMark({ className, size }: { className?: string; size?: number }) {
   return (
-    <span
-      aria-hidden
-      className={cn('grid size-10 shrink-0 place-items-center rounded-[11px] border border-border bg-[var(--panel-2)]', className)}
-    >
-      <svg viewBox="0 0 24 24" className="size-[58%]" fill="none" stroke="var(--volt)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M2 12h4l3-8 4 16 3-8h6" />
-      </svg>
-    </span>
+    <img
+      src={symbolUrl}
+      alt=""
+      width={size ?? 40}
+      height={size ?? 40}
+      draggable={false}
+      className={cn('size-10 shrink-0 object-contain select-none', className)}
+      style={size ? { width: size, height: size } : undefined}
+    />
   )
 }
 
-/** The name, set in the app's own type. `height` keeps older call sites sized as before. */
-export function Wordmark({ height = 22, className }: { height?: number; className?: string }) {
+/** Symbol and KAIRIX side by side: headers, navigation, reports. At least 36 px tall. */
+export function Logo({ height = 36, className, light }: { height?: number; className?: string; light?: boolean }) {
+  const width = Math.round(height * LOGO_RATIO)
   return (
-    <span
-      role="img"
-      aria-label="Fit Track"
-      className={cn('inline-block font-semibold whitespace-nowrap text-foreground', className)}
-      style={{ fontSize: Math.round(height * 0.68), letterSpacing: '0.14em', lineHeight: `${height}px` }}
-    >
-      FIT TRACK
-    </span>
+    <img
+      src={light ? logoLightUrl : logoUrl}
+      alt="KAIRIX"
+      width={width}
+      height={height}
+      draggable={false}
+      className={cn('shrink-0 object-contain select-none', className)}
+      style={{ height, width }}
+    />
   )
 }
 
-// Kept for places that still need an image (e.g. report exports).
-export { markUrl, wordmarkUrl }
+/** Symbol over the wordmark and tagline: launch screen, welcome, empty states. */
+export function LogoStacked({ width = 200, className }: { width?: number | string; className?: string }) {
+  return (
+    <img
+      src={stackedUrl}
+      alt="KAIRIX. Your moment. Earned."
+      draggable={false}
+      className={cn('h-auto object-contain select-none', className)}
+      style={{ width, aspectRatio: `${STACKED_RATIO}` }}
+    />
+  )
+}
+
+/** The old lettering's name, kept so any older call site still shows the full logo. */
+export const Wordmark = ({ height = 36, className }: { height?: number; className?: string }) => (
+  <Logo height={Math.max(height, 36)} className={className} />
+)
+
+export const TAGLINE = 'Your moment. Earned.'
+
+export { logoUrl, logoLightUrl, stackedUrl, symbolUrl, symbolLightUrl }

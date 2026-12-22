@@ -1,4 +1,6 @@
-# Rafey Personal Performance Hub
+# KAIRIX
+
+*Your moment. Earned.*
 
 Training, nutrition, supplements, physique, goals, Instagram and a printable weekly report, in one site. There is no login: it opens straight to the dashboard.
 
@@ -52,7 +54,7 @@ Changing domain again needs no code change: the build uses relative paths and ha
 
 ## The sync service
 
-`worker/` is a Cloudflare Worker on the Fit Track Cloudflare account: D1 holds the encrypted records and KV the encrypted photos (1 GB free; binding an R2 bucket as `PHOTOS` would switch photos to R2). It accepts at most `MAX_VAULTS` sync codes, so strangers cannot use it as free storage.
+`worker/` is a Cloudflare Worker on the owner's Cloudflare account: D1 holds the encrypted records and KV the encrypted photos (1 GB free; binding an R2 bucket as `PHOTOS` would switch photos to R2). It accepts at most `MAX_VAULTS` sync codes, so strangers cannot use it as free storage.
 
 ```bash
 cd worker

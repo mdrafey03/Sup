@@ -5,7 +5,7 @@ import { useClerk, useUser } from '@clerk/react'
 import { Link, NavLink, Outlet, RouterProvider, createHashRouter } from 'react-router'
 import { BRAND } from '@/brand'
 import { Ambient } from '@/components/brand/Ambient'
-import { LogoMark, Wordmark } from '@/components/brand/Logo'
+import { Logo } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/brand/ThemeToggle'
 import { Accented, EmptyState, Panel } from '@/components/shared/page'
 import { Button } from '@/components/ui/button'
@@ -75,11 +75,7 @@ function Shell() {
       <div className="sticky top-0 z-30 px-3 pt-3">
         <div className="glass-strong mx-auto flex h-16 max-w-3xl items-center justify-between gap-2 rounded-2xl px-3">
           <span className="flex min-w-0 items-center gap-2.5">
-            <LogoMark className="size-9" />
-            <span className="min-w-0 leading-none">
-              <Wordmark height={17} />
-              <span className="mt-1 block truncate text-[11px] font-medium text-muted-foreground">{t('common.with')}</span>
-            </span>
+            <Logo height={36} />
           </span>
           <span className="flex items-center gap-1.5">
             <LangSwitch />

@@ -1,3 +1,4 @@
+import { logoUrl } from '@/components/brand/Logo'
 import { ChevronLeft, ChevronRight, Printer, RotateCcw, Stamp } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { DailyBarChart, LineTrendChart } from '@/components/charts/charts'
@@ -419,13 +420,9 @@ function SheetHeader({ member, title, period, status }: { member: Member; title:
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="mb-3 flex items-center gap-2">
-            <span className="grid size-8 place-items-center rounded-lg border" style={{ borderColor: C.line, background: '#111b16' }} aria-hidden>
-              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="#c8f26a" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M2 12h4l3-8 4 16 3-8h6" />
-              </svg>
-            </span>
-            <span className="text-[13px] font-semibold tracking-[0.14em]" style={{ color: C.text }}>
-              FIT TRACK
+            <img src={logoUrl} alt="KAIRIX" width={178} height={40} className="block" style={{ height: 40, width: 178 }} />
+            <span className="ml-2 text-[10px] tracking-[0.08em] uppercase" style={{ color: C.muted, fontFamily: 'var(--font-mono)' }}>
+              Your moment. Earned.
             </span>
           </div>
           <p className="text-[10px] font-bold tracking-[0.2em] uppercase" style={{ color: '#c8f26a' }}>
@@ -907,7 +904,7 @@ export function ReportPage() {
       >
         {kind === 'weekly' ? <WeeklyReport member={member} weekKey={key} week={week} /> : <MonthlyReport member={member} month={month} />}
         <footer className="mt-8 border-t pt-3 text-center text-[10px]" style={{ borderColor: C.line, color: C.muted }}>
-          Fit Track · Personal performance report for {member.name} · Prepared for coach, nutritionist and client review
+          KAIRIX · Personal performance report for {member.name} · Prepared for coach, nutritionist and client review
         </footer>
       </article>
     </>

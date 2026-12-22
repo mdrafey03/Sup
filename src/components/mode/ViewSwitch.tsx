@@ -10,11 +10,11 @@ export function ViewSwitch({ className }: { className?: string }) {
   return (
     <div className={className}>
       <Segmented<OwnerView>
-        label="Switch between My Fit Track and Coach"
+        label="Switch between My KAIRIX and Coach"
         value={view}
         onChange={(v) => v !== view && setView(v)}
         options={[
-          { value: 'personal', label: 'My Fit Track' },
+          { value: 'personal', label: 'My KAIRIX' },
           { value: 'coach', label: 'Coach' },
         ]}
       />

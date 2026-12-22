@@ -17,9 +17,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon-64.png', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Fit Track: Rafey Performance Hub',
-        short_name: 'Fit Track',
-        description: 'Training, nutrition, physique and goals in one private hub.',
+        name: 'KAIRIX',
+        short_name: 'KAIRIX',
+        description: 'KAIRIX. Your moment. Earned. Training, nutrition, physique and goals in one place.',
         theme_color: '#060a08',
         background_color: '#060a08',
         display: 'standalone',
@@ -31,7 +31,11 @@ export default defineConfig({
           { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Launch and share images are fetched when needed, not stored offline up front.
+        globIgnores: ['**/splash-*.png', '**/social-share-*.png', '**/avatar-*.png'],
+      },
     }),
   ],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },

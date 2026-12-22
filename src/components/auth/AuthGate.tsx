@@ -1,7 +1,7 @@
 import { ClerkFailed, ClerkProvider, SignIn, useAuth, useClerk, useUser } from '@clerk/react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Ambient } from '@/components/brand/Ambient'
-import { LogoMark, Wordmark } from '@/components/brand/Logo'
+import { LogoStacked, stackedUrl } from '@/components/brand/Logo'
 import { Button } from '@/components/ui/button'
 import { COACHING, captureJoinCode, pendingJoinCode } from '@/lib/coaching-api'
 import { CoachingGate, JoinSignUp } from './CoachingGate'
@@ -27,21 +27,28 @@ const appearance = {
     borderRadius: 'var(--radius)',
     fontFamily: 'var(--font-sans)',
   },
+  // Clerk v6 calls this "options" (it was "layout" before).
+  options: {
+    // Clerk needs a full address for its logo.
+    logoImageUrl: new URL(stackedUrl, window.location.href).href,
+    logoPlacement: 'inside' as const,
+  },
   elements: {
-    headerTitle: { fontFamily: 'var(--font-display)', fontWeight: 800 },
+    logoBox: { height: 'auto', justifyContent: 'center', marginBottom: '8px' },
+    // The K about 100 px tall, the wordmark and tagline under it.
+    logoImage: { height: '250px', width: 'auto', maxWidth: '100%' },
+    headerTitle: { fontFamily: 'var(--font-display)', fontWeight: 600 },
     // The hub has a single owner, so there is no public sign-up.
     footerAction: { display: 'none' },
   },
 } as const
 
-function Screen({ children }: { children: ReactNode }) {
+/** Gate screens: the large KAIRIX logo above, unless Clerk's card already shows it. */
+function Screen({ children, logo = true }: { children: ReactNode; logo?: boolean }) {
   return (
     <div className="relative flex min-h-dvh flex-col items-center justify-center gap-8 p-6">
       <Ambient />
-      <div className="relative flex items-center gap-3">
-        <LogoMark />
-        <Wordmark height={26} />
-      </div>
+      {logo && <LogoStacked width="min(320px, 70vw)" className="relative" />}
       <div className="relative">{children}</div>
     </div>
   )
@@ -133,7 +140,7 @@ function Gate({ children }: { children: ReactNode }) {
   }
 
   return (
-    <Screen>
+    <Screen logo={!isLoaded}>
       <ClerkFailed>
         <Message
           title="Can't reach sign-in"

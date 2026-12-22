@@ -373,7 +373,7 @@ export const ReportCover = forwardRef<
           </span>
         </div>
         <div style={{ marginTop: 14, textAlign: 'center', fontSize: 12, fontWeight: 500, color: K.label }}>
-          Weight {withUnit(valueAsOf(member, 'weight', lastWeek), 'kg')} · Sent from Fit Track
+          Weight {withUnit(valueAsOf(member, 'weight', lastWeek), 'kg')} · Sent from KAIRIX
         </div>
       </Sheet>
     </div>
