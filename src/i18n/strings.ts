@@ -20,6 +20,10 @@ export const en = {
 
   'today.greeting': 'Hi {name}',
   'today.title': 'Today',
+  'today.sessionDay': '{name} day',
+  'today.restDay': 'Rest day',
+  'today.planned': '{n} exercises in today’s plan from {coach}.',
+  'today.restLine': 'Recovery today: walk, water and sleep count too.',
   'today.emptyTitle': 'Your day starts here',
   'today.emptyBody': 'Once {coach} shares your plan, today’s targets show here: food, training, water, sleep and steps.',
 
@@ -309,6 +313,10 @@ export const hi: Record<StringKey, string> = {
 
   'today.greeting': 'नमस्ते {name}',
   'today.title': 'आज',
+  'today.sessionDay': '{name}',
+  'today.restDay': 'आराम का दिन',
+  'today.planned': 'आज {coach} के प्लान में {n} एक्सरसाइज़।',
+  'today.restLine': 'आज रिकवरी: वॉक, पानी और नींद भी गिने जाते हैं।',
   'today.emptyTitle': 'आपका दिन यहाँ से शुरू होता है',
   'today.emptyBody': '{coach} आपका प्लान शेयर करेंगे, तब आज के टारगेट यहाँ दिखेंगे: खाना, ट्रेनिंग, पानी, नींद और कदम।',
 

@@ -1,5 +1,6 @@
 import { useT } from '@/i18n'
 import type { StringKey } from '@/i18n/strings'
+import { Accented } from '@/components/shared/page'
 import { CONSENT_VERSION } from '@/lib/coaching-api'
 
 /**
@@ -53,7 +54,7 @@ export function PrivacyPage() {
   return (
     <>
       <h1 className="mb-4 font-display text-4xl leading-none font-black tracking-tight">
-        <span className="text-gradient">{t('privacy.title')}</span>
+        <Accented text={t('privacy.title')} />
       </h1>
       <PrivacyNotice />
     </>

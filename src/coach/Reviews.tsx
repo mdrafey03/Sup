@@ -247,7 +247,7 @@ export function ReviewScreen() {
       <header className="mb-4">
         <p className="eyebrow">{current.kind === 'monthly' ? 'Monthly check-in' : 'Weekly check-in'}</p>
         <h1 className="mt-1 font-display text-4xl leading-none font-black tracking-tight">
-          <Link to={`/files/${fileId}`} className="text-gradient hover:underline">
+          <Link to={`/files/${fileId}`} className="hover:underline">
             {file.name}
           </Link>
         </h1>

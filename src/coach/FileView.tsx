@@ -6,7 +6,7 @@ import { BRAND } from '@/brand'
 import { INTAKE_SECTIONS, SCREEN_QUESTIONS } from '@/client/Intake'
 import { Field, TextAreaField } from '@/components/shared/fields'
 import { confirmAction } from '@/components/shared/confirm'
-import { EmptyState, Panel } from '@/components/shared/page'
+import { EmptyState, Panel, Accented } from '@/components/shared/page'
 import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
 import { translate } from '@/i18n'
@@ -435,7 +435,7 @@ export function FileView() {
       <header className="mb-4">
         <p className="eyebrow">{STAGE_LABEL[file.stage]}</p>
         <h1 className="mt-1 font-display text-4xl leading-none font-black tracking-tight">
-          <span className="text-gradient">{file.name}</span>
+          <Accented text={file.name} />
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">{[file.phone, file.email, file.source].filter(Boolean).join(' · ') || 'No contact details yet'}</p>
         <FileBadges file={file} />

@@ -1,6 +1,6 @@
 import { Trophy } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { EmptyState, Panel } from '@/components/shared/page'
+import { EmptyState, Panel, Accented } from '@/components/shared/page'
 import { useLang, useT } from '@/i18n'
 import { addDaysIso, isoDay, parseDay } from '@/lib/checkin-summary'
 import { coachingApi, type DailyLogData, type PhotoSlot, type PhotoView, type TestView } from '@/lib/coaching-api'
@@ -83,7 +83,7 @@ export function ProgressPage() {
     <>
       <header className="mb-4">
         <h1 className="font-display text-4xl leading-none font-black tracking-tight">
-          <span className="text-gradient">{t('progress.title')}</span>
+          <Accented text={t('progress.title')} />
         </h1>
       </header>
       <div className="grid gap-4">

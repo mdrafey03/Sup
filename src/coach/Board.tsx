@@ -17,9 +17,9 @@ import { STAGE_LABEL } from './Pipeline'
 type Filter = 'all' | 'attention' | 'review' | 'paused'
 
 const DOT: Record<BoardRow['status'], string> = {
-  green: 'bg-emerald-500',
-  amber: 'bg-amber-400',
-  red: 'bg-red-500',
+  green: 'bg-primary shadow-[0_0_8px_var(--volt)]',
+  amber: 'bg-[#f2b45a]',
+  red: 'bg-[#ff7a6b]',
   grey: 'bg-muted-foreground/40',
 }
 

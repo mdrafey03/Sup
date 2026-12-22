@@ -7,7 +7,7 @@ import { BRAND } from '@/brand'
 import { Ambient } from '@/components/brand/Ambient'
 import { LogoMark, Wordmark } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/brand/ThemeToggle'
-import { EmptyState, Panel } from '@/components/shared/page'
+import { Accented, EmptyState, Panel } from '@/components/shared/page'
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
 import { useLang, useT, type Lang } from '@/i18n'
@@ -21,7 +21,7 @@ import { MyPlanPage, usePlans } from './MyPlan'
 import { ProgressPage } from './Progress'
 import { PrivacyPage } from './Privacy'
 import { TodayLog, flushLogQueue } from './TodayLog'
-import { checkinDue, isoDay } from '@/lib/checkin-summary'
+import { checkinDue, isoDay, parseDay, sessionFor } from '@/lib/checkin-summary'
 import type { CheckinView, TrainingPlan } from '@/lib/coaching-api'
 import { cn } from '@/lib/utils'
 
@@ -127,9 +127,34 @@ function Title({ children, eyebrow }: { children: string; eyebrow?: string }) {
   return (
     <header className="mb-5">
       {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-      <h1 className="mt-1 font-display text-4xl leading-none font-black tracking-tight">
-        <span className="text-gradient">{children}</span>
+      <h1 className="mt-2 font-display text-[44px] leading-[0.95] font-semibold tracking-[-0.04em]">
+        <Accented text={children} />
       </h1>
+    </header>
+  )
+}
+
+/** The client's cover line: today's session from the coach's plan, then their name in italic. */
+function CoverLine({ name, plan }: { name: string | undefined; plan: TrainingPlan | null }) {
+  const t = useT()
+  const [today] = useState(() => isoDay(new Date()))
+  const session = sessionFor(plan, today)
+  const title = session ? t('today.sessionDay', { name: session.name.trim() || t('today.title') }) : t('today.restDay')
+  return (
+    <header className="mb-5">
+      <p className="eyebrow flex items-center gap-2">
+        <span aria-hidden className="size-1.5 rounded-full bg-primary shadow-[0_0_10px_var(--volt)]" />
+        {parseDay(today).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}
+      </p>
+      <h1 className="mt-3 font-display text-[48px] leading-[0.92] font-semibold tracking-[-0.045em]">
+        {title},
+        {name && <span className="serif-accent block text-[54px]">{name}.</span>}
+      </h1>
+      {plan && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          {session ? t('today.planned', { n: String(session.exercises.length) }) : t('today.restLine')}
+        </p>
+      )}
     </header>
   )
 }
@@ -145,7 +170,7 @@ function TodayPage() {
   const hasPlan = Boolean(plans?.training || plans?.nutrition)
   return (
     <>
-      <Title eyebrow={name ? t('today.greeting', { name }) : undefined}>{t('today.title')}</Title>
+      <CoverLine name={name} plan={(plans?.training?.data as TrainingPlan | undefined) ?? null} />
       {intakeDone ? (
         <p className="mb-4 text-sm text-muted-foreground">
           {t('intake.done')}{' '}

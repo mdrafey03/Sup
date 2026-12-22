@@ -1,6 +1,6 @@
 import { CloudOff, PlayCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { EmptyState, Panel } from '@/components/shared/page'
+import { EmptyState, Panel, Accented } from '@/components/shared/page'
 import { Segmented } from '@/components/shared/Segmented'
 import { useLang, useT } from '@/i18n'
 import type { StringKey } from '@/i18n/strings'
@@ -236,7 +236,7 @@ export function MyPlanPage() {
   const title = (
     <header className="mb-4">
       <h1 className="font-display text-4xl leading-none font-black tracking-tight">
-        <span className="text-gradient">{t('plan.title')}</span>
+        <Accented text={t('plan.title')} />
       </h1>
     </header>
   )

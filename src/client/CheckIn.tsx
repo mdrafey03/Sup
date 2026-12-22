@@ -2,7 +2,7 @@ import { Camera, CheckCircle2, LoaderCircle } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Field, TextAreaField } from '@/components/shared/fields'
-import { Panel } from '@/components/shared/page'
+import { Panel, Accented } from '@/components/shared/page'
 import { Button } from '@/components/ui/button'
 import { useLang, useT } from '@/i18n'
 import type { StringKey } from '@/i18n/strings'
@@ -168,7 +168,7 @@ export function CheckInPage() {
     <>
       <header className="mb-4">
         <h1 className="font-display text-4xl leading-none font-black tracking-tight">
-          <span className="text-gradient">{t('checkin.title')}</span>
+          <Accented text={t('checkin.title')} />
         </h1>
         <p className="mt-2 text-sm font-semibold text-primary">
           {due ? t('checkin.due', { kind: t(monthly ? 'checkin.monthly' : 'checkin.weekly') }) : t('checkin.notDue', { day: dayName })}

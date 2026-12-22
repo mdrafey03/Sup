@@ -2,7 +2,7 @@ import { LoaderCircle, Stethoscope } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Field, TextAreaField } from '@/components/shared/fields'
-import { Panel } from '@/components/shared/page'
+import { Panel, Accented } from '@/components/shared/page'
 import { Button } from '@/components/ui/button'
 import { useT } from '@/i18n'
 import type { StringKey } from '@/i18n/strings'
@@ -217,7 +217,7 @@ export function IntakePage() {
     <>
       <header className="mb-5">
         <h1 className="font-display text-4xl leading-none font-black tracking-tight">
-          <span className="text-gradient">{t('intake.title')}</span>
+          <Accented text={t('intake.title')} />
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">{t('intake.intro')}</p>
       </header>
