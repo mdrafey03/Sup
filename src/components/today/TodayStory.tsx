@@ -1,6 +1,7 @@
 import { ArrowUpRight, Check, Dumbbell } from 'lucide-react'
 import { Suspense, lazy, useMemo, useState } from 'react'
 import { Link } from 'react-router'
+import { FitLine, RollingNumber } from '@/components/motion/motion'
 import { Accented } from '@/components/shared/page'
 import { buttonVariants } from '@/components/ui/button'
 import { reviewDay } from '@/lib/daily'
@@ -187,8 +188,9 @@ function Stat({ label, tag, children }: { label: string; tag: string; children: 
 }
 
 const Big = ({ children }: { children: React.ReactNode }) => (
-  <div className="mt-3.5 font-display text-[40px] leading-none font-medium tracking-[-0.03em] tabular-nums">{children}</div>
+  <FitLine className="mt-3.5 font-display text-[40px] leading-none font-medium tracking-[-0.03em] tabular-nums">{children}</FitLine>
 )
+const Roll = ({ n }: { n: number }) => <RollingNumber text={n.toLocaleString('en-IN')} />
 const Small = ({ children }: { children: React.ReactNode }) => <small className="ml-1 text-[15px] font-normal tracking-normal text-muted-foreground">{children}</small>
 
 export function TodayStats({ member }: { member: Member }) {
@@ -210,7 +212,7 @@ export function TodayStats({ member }: { member: Member }) {
   return (
     <section aria-label="Today in numbers" className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Stat label="Recovery" tag={member.whoop ? 'WHOOP' : 'Today'}>
-        <Big>{recToday === null ? '—' : <>{Math.round(recToday)}<Small>/100</Small></>}</Big>
+        <Big>{recToday === null ? '—' : <><Roll n={Math.round(recToday)} /><Small>/100</Small></>}</Big>
         <Bars values={recovery} unitMax={100} />
         <p className="mt-2 text-[12.5px] text-muted-foreground">
           {recToday !== null && recAvg !== null ? (
@@ -230,8 +232,8 @@ export function TodayStats({ member }: { member: Member }) {
         <Big>
           {sleepToday === null ? '—' : (
             <>
-              {Math.floor(sleepToday)}
-              <Small>h</Small> {String(Math.round((sleepToday % 1) * 60)).padStart(2, '0')}
+              <Roll n={Math.floor(sleepToday)} />
+              <Small>h</Small> <RollingNumber text={String(Math.round((sleepToday % 1) * 60)).padStart(2, '0')} />
               <Small>m</Small>
             </>
           )}
@@ -243,7 +245,7 @@ export function TodayStats({ member }: { member: Member }) {
         </p>
       </Stat>
       <Stat label="Body fat" tag="Latest">
-        <Big>{road ? <>{road.current}<Small>%</Small></> : '—'}</Big>
+        <Big>{road ? <><RollingNumber text={String(road.current)} /><Small>%</Small></> : '—'}</Big>
         {road ? (
           <>
             <div className="relative mt-3.5 h-[18px]" aria-hidden>
@@ -265,7 +267,7 @@ export function TodayStats({ member }: { member: Member }) {
       </Stat>
       <Stat label="Protein" tag="Today">
         <Big>
-          {protein}
+          <Roll n={protein} />
           {proteinTarget ? <Small>/ {proteinTarget} g</Small> : <Small>g</Small>}
         </Big>
         <div className="mt-4 h-1 overflow-hidden rounded bg-[var(--line-2)]" aria-hidden>

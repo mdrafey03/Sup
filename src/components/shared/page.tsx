@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { LogoMark } from '@/components/brand/Logo'
+import { FitLine, RollingNumber, isPlainNumber } from '@/components/motion/motion'
 import { cn } from '@/lib/utils'
 
 /** "Strength progression" → Strength *progression*: the last word in the italic accent. */
@@ -92,7 +93,9 @@ export function StatTile({
   return (
     <div className={cn('glass spotlight lift rounded-2xl p-4', className)}>
       <div className="label-mono">{label}</div>
-      <div className="mt-3 font-display text-4xl leading-none font-medium tracking-[-0.03em] tabular-nums">{value}</div>
+      <FitLine className="mt-3 font-display text-4xl leading-none font-medium tracking-[-0.03em] tabular-nums">
+        {typeof value === 'string' && isPlainNumber(value) ? <RollingNumber text={value} /> : typeof value === 'number' ? <RollingNumber text={String(value)} /> : value}
+      </FitLine>
       {note && <div className="mt-2 text-xs text-muted-foreground">{note}</div>}
     </div>
   )
