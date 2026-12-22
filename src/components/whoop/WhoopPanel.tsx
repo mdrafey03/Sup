@@ -156,7 +156,7 @@ export function WhoopPanel({ memberId, isClient = false }: { memberId: string; i
                     ? `Connected${link.name ? ` as ${link.name}` : ''}${link.lastSync ? ` · last synced ${when.format(new Date(link.lastSync))}` : ''}`
                     : isClient
                       ? `Send ${firstName} the approval link. They sign in to WHOOP and tap Allow; then press Sync.`
-                      : 'Approve Fit Track in the WHOOP tab that opened, then press Sync.'}
+                      : 'Approve KAIRIX in the WHOOP tab that opened, then press Sync.'}
           </p>
           {link?.lastReport && (
             <p className="mt-1 text-xs text-muted-foreground tabular-nums">
