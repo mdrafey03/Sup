@@ -1,44 +1,98 @@
 import { num } from './metrics'
 import type { FoodItem, MealId, Member } from './types'
 
-/** Turns what was typed for a meal into the dishes drawn on the 3D thali. */
+/** Turns what was typed for a meal into the photos that land on the thali (public/food). */
 
-export const FOOD_KINDS = ['roti', 'rice', 'meat', 'dal', 'curd', 'paneer', 'sabzi', 'oats', 'eggs', 'salad', 'fruit', 'nuts', 'drink', 'covered'] as const
-export type FoodKind = (typeof FOOD_KINDS)[number]
-
-/** First match wins within a food name, so "egg curry" is eggs and "paneer paratha" is paneer. */
-const RULES: [RegExp, FoodKind][] = [
-  [/whey|shake|milk\b|coffee|\btea\b|chai|juice|smoothie|lassi|chaas|buttermilk|दूध|चाय|कॉफ़ी/, 'drink'],
-  [/\beggs?\b|omelet|omelette|अंड/, 'eggs'],
-  [/paneer|tofu|पनीर/, 'paneer'],
-  [/chicken|fish|mutton|prawn|salmon|tuna|turkey|kebab|keema|meat|beef|lamb|चिकन|मछली|मटन/, 'meat'],
-  [/oats?\b|porridge|muesli|granola|cornflakes|dalia|ओट्स|दलिया/, 'oats'],
-  [/roti|chapati|chapatti|phulka|paratha|naan|chilla|cheela|dosa|uttapam|bread|toast|wrap|रोटी|पराठा|चीला|डोसा|ब्रेड/, 'roti'],
-  [/rice|biryani|pulao|poha|upma|khichdi|idli|quinoa|pasta|चावल|पोहा|खिचड़ी|इडली|उपमा/, 'rice'],
-  [/\bdaa?l\b|sambar|rajma|chole|chana|chickpea|lentil|moong|soy|soup|दाल|राजमा|छोले|चना|सांभर|मूंग/, 'dal'],
+/** First match wins within a food name, so "chicken biryani" is biryani and "paneer paratha" is a paratha. */
+const RULES: [RegExp, string][] = [
+  [/protein (bar|cookie|chips)|energy bar|green tea|black (tea|coffee)|lemon tea|(roast|bhun).*chana|soya?\b.*chunk/, 'other'],
+  [/(banana|strawberry|mango|berry|fruit).*(shake|smoothie)|smoothie|milk ?shake/, 'fruitshake'],
+  [/whey|shake|isolate|casein|\bscoops?\b|mass gainer|protein powder|प्रोटीन/, 'shake'],
+  [/peanut ?butter|almond butter|\bpb\b/, 'peanutbutter'],
+  [/sandwich|burger|सैंडविच/, 'sandwich'],
+  [/omelett?e?|ऑमलेट|आमलेट/, 'omelette'],
+  [/scrambled|bhurji|भुर्जी/, 'scrambled'],
+  [/(fried|half ?fry|sunny).*egg|egg.*(fry|fried)|poached/, 'fried'],
+  [/\beggs?\b(?!.*(curry|rice|biryani|roll|noodle))|अंड/, 'boiled'],
+  [/biryani|pulao|pulav|fried rice|बिरयानी|पुलाव/, 'biryani'],
+  [/paratha|parantha|naan|kulcha|पराठा|नान/, 'paratha'],
+  [/dosa|uttapam|डोसा/, 'dosa'],
+  [/idli|idly|इडली/, 'idli'],
+  [/poha|पोहा/, 'poha'],
+  [/pasta|macaroni|spaghetti|पास्ता/, 'pasta'],
+  [/oats?\b|oatmeal|porridge|muesli|granola|cornflakes|dalia|ओट्स|दलिया/, 'oats'],
+  [/salad|sprouts|सलाद/, 'salad'],
+  [/bread|toast|ब्रेड|टोस्ट/, 'toast'],
+  [/(palak|saag|spinach).*paneer|पालक पनीर/, 'palakpaneer'],
+  [/paneer.*tikka|(grilled|tandoori) paneer/, 'paneertikka'],
+  [/raw paneer|plain paneer|tofu/, 'rawpaneer'],
+  [/paneer|पनीर/, 'paneer'],
+  [/(chicken|mutton|keema|lamb|beef).*(curry|masala|gravy|butter|korma|handi)|butter chicken|mutton|keema|मटन/, 'chickencurry'],
+  [/chicken|turkey|kebab|चिकन/, 'chicken'],
+  [/fish|salmon|tuna|rohu|surmai|pomfret|मछली/, 'fish'],
+  [/rajma|lobia|kidney bean|राजमा/, 'beans'],
+  [/chole|chana(?! dal)|chickpea|छोले|चना/, 'chole'],
+  [/\bdaa?l\b|sambar|lentil|moong|दाल|सांभर|मूंग/, 'dal'],
   [/curd|yogh?urt|raita|dahi|दही|रायता/, 'curd'],
-  [/salad|cucumber|tomato|carrot|sprouts|सलाद|खीरा/, 'salad'],
-  [/almond|walnut|peanut|cashew|nuts?\b|seeds|makhana|बादाम|मूंगफली|अखरोट/, 'nuts'],
-  [/banana|apple|orange|mango|papaya|berr|grape|melon|guava|kiwi|dates?\b|fruit|केला|सेब|फल|पपीता/, 'fruit'],
-  [/sabzi|sabji|vegetable|veg\b|broccoli|spinach|palak|gobi|bhindi|beans|aloo|potato|mushroom|सब्ज़ी|सब्जी|पालक|आलू/, 'sabzi'],
+  [/coffee|कॉफ़ी|कॉफी/, 'coffee'],
+  [/\btea\b|chai|चाय/, 'tea'],
+  [/juice|जूस/, 'juice'],
+  [/milk\b|lassi|chaas|buttermilk|दूध|लस्सी|छाछ/, 'milk'],
+  [/almond|badam|बादाम/, 'almonds'],
+  [/walnut|akhrot|अखरोट/, 'walnuts'],
+  [/cashew|kaju|काजू/, 'cashews'],
+  [/peanut|moongfali|मूंगफली/, 'peanuts'],
+  [/\bnuts?\b|dry ?fruits?|trail mix/, 'almonds'],
+  [/banana|केला|केले/, 'banana'],
+  [/\bapple|सेब/, 'apple'],
+  [/\boranges?\b|mosambi|santra|संतरा/, 'orange'],
+  [/mango|(^|\s)आम(\s|$)/, 'mango'],
+  [/papaya|पपीता/, 'papaya'],
+  [/water ?melon|तरबूज/, 'watermelon'],
+  [/strawberr/, 'strawberries'],
+  [/berr(y|ies)/, 'blueberries'],
+  [/fruit|grape|guava|kiwi|melon|pear|plum|peach|pomegranate|pineapple|फल/, 'fruit'],
+  [/broccoli/, 'broccoli'],
+  [/(boiled|baked|roast(ed)?|sweet).*potato/, 'potato'],
+  [/roti|chapatt?i|phulka|fulka|रोटी|चपाती/, 'roti'],
+  [/sabzi|sabji|vegetable|veggie|\bveg\b|spinach|palak|gobi|bhindi|beans|aloo|potato|mushroom|सब्ज़ी|सब्जी|पालक|आलू|भिंडी|गोभी/, 'sabzi'],
+  [/curry|kadhi|gravy|कढ़ी/, 'curry'],
+  [/rice|chawal|चावल/, 'rice'],
+  [/\bprotein\b/, 'shake'],
 ]
+/** Every photo there is, for checks. */
+export const FOOD_PHOTOS = [...new Set(RULES.map((r) => r[1]))]
 
-export function foodKind(name: string): FoodKind | null {
-  const n = name.trim().toLowerCase()
-  if (!n) return null
-  return RULES.find(([re]) => re.test(n))?.[1] ?? 'covered'
+const TALL = new Set(['shake', 'fruitshake', 'milk', 'juice', 'coffee', 'tea'])
+
+export interface Served {
+  photo: string
+  /** As typed. Shown on the bowl when there is no photo of that food. */
+  name: string
+  /** Glasses and cups stand beside the thali. */
+  drink: boolean
 }
 
-/** "2 roti, dal, sabzi, curd" → the dishes in it, each once, in the order they were written. */
-export function foodKinds(...texts: string[]): FoodKind[] {
-  const out: FoodKind[] = []
+/** "2 roti, dal, egg and protein" → what to put on the thali, each once, in the order written. */
+export function served(...texts: string[]): Served[] {
+  const out: Served[] = []
+  const put = (photo: string, name: string) => {
+    if (out.some((s) => s.photo === photo && (photo !== 'other' || s.name.toLowerCase() === name.toLowerCase()))) return
+    out.push({ photo, name, drink: TALL.has(photo) })
+  }
   for (const text of texts)
-    for (const part of text.split(/[,+&/]|\band\b|\bwith\b|\bor\b|और|के साथ|वाला/)) {
-      const kind = foodKind(part)
-      if (kind && !out.includes(kind)) out.push(kind)
+    for (const part of text.split(/[,+&/\n;]|\band\b|\bwith\b|\bor\b|और|के साथ|वाला/)) {
+      const n = part.trim().toLowerCase()
+      if (!/\p{L}/u.test(n) || /^(\d+ ?(ml|l|glass(es)?)? ?(of )?)?water$/.test(n)) continue
+      const photo = RULES.find(([re]) => re.test(n))?.[1] ?? 'other'
+      // Two photos for one phrase: "dal rice", "rajma chawal", "chicken roti".
+      put(photo, part.trim().replace(/^[\d.]+ ?(g|gm|ml|pcs?|x)?\b ?/i, '') || part.trim())
+      if (/^(dal|beans|chole|curry|chickencurry|chicken|fish|paneer|curd|sabzi)$/.test(photo)) {
+        if (/rice|chawal|चावल/.test(n)) put('rice', part.trim())
+        if (/roti|chapati|रोटी/.test(n)) put('roti', part.trim())
+      }
     }
-  // A covered bowl stands in for "something I can't draw"; next to real dishes it only confuses.
-  return out.length > 1 ? out.filter((k) => k !== 'covered') : out
+  return out
 }
 
 const LOOKBACK_MS = 60 * 86_400_000

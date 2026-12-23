@@ -247,7 +247,7 @@ function ExerciseCard({
       <LastTime previous={previous} />
       {stageable && staged && (
         <div className="mt-3">
-          <MoveStage name={exercise.name} kg={kg} done={doneCount} />
+          <MoveStage name={exercise.name} />
           {plates && <p className="mt-2 text-center text-sm">{plates}</p>}
         </div>
       )}

@@ -2,21 +2,45 @@ import { describe, expect, it } from 'vitest'
 import { comingMoments, DEFAULT_MOMENTS, hourOf, monthDays, spanLabel } from '@/lib/alive'
 import { daySteps, fillFromLast } from '@/lib/client-steps'
 import type { NutritionPlan, TrainingPlan } from '@/lib/coaching-api'
-import { foodKinds } from '@/lib/foods'
+import { EXERCISE_NAMES } from '@/lib/exercise-names'
+import { EXERCISES } from '@/lib/exercises'
+import { FOOD_PHOTOS, served } from '@/lib/foods'
 import { blankFitnessDay, blankWeek } from '@/lib/factory'
 import { platesFor } from '@/lib/gear'
 import { moveFor } from '@/lib/moves'
 import type { Member } from '@/lib/types'
 
+/** File names in public/, without reading them. */
+const inPublic = (found: Record<string, unknown>) => new Set(Object.keys(found).map((p) => p.split('/').pop()))
+const clips = inPublic(import.meta.glob('/public/moves/*.mp4', { query: '?url' }))
+const photosThere = inPublic(import.meta.glob('/public/food/*.webp', { query: '?url' }))
+
 describe('food on the thali', () => {
-  it('finds each dish once, in order', () => {
-    expect(foodKinds('2 roti, dal, sabzi, curd')).toEqual(['roti', 'dal', 'sabzi', 'curd'])
-    expect(foodKinds('Poha with peanuts, 2 eggs')).toEqual(['rice', 'nuts', 'eggs'])
-    expect(foodKinds('2 रोटी, दाल, सब्ज़ी, दही')).toEqual(['roti', 'dal', 'sabzi', 'curd'])
+  const photos = (...text: string[]) => served(...text).map((s) => s.photo)
+  it.each([
+    ['2 roti, dal, sabzi, curd', ['roti', 'dal', 'sabzi', 'curd']],
+    ['Protein, egg, oats', ['shake', 'boiled', 'oats']],
+    ['Whey protein shake + 3 egg omelette', ['shake', 'omelette']],
+    ['Oats with milk and banana', ['oats', 'milk', 'banana']],
+    ['Poha with peanuts, 2 eggs', ['poha', 'peanuts', 'boiled']],
+    ['Fried eggs, 2 toast, black coffee', ['fried', 'toast', 'other']],
+    ['Dal rice', ['dal', 'rice']],
+    ['Rajma chawal, salad', ['beans', 'rice', 'salad']],
+    ['Chicken biryani', ['biryani']],
+    ['Paneer paratha, dahi', ['paratha', 'curd']],
+    ['Protein bar', ['other']],
+    ['Pineapple, 2 apples', ['fruit', 'apple']],
+    ['2 रोटी, दाल, सब्ज़ी, दही', ['roti', 'dal', 'sabzi', 'curd']],
+  ])('%s', (text, want) => expect(photos(text)).toEqual(want))
+  it('drops nothing: a food with no photo is served by name', () => {
+    expect(served('Something homemade, dal')).toEqual([
+      { photo: 'other', name: 'Something homemade', drink: false },
+      { photo: 'dal', name: 'dal', drink: false },
+    ])
+    expect(photos('')).toEqual([])
   })
-  it('covers the bowl for a food it does not know', () => {
-    expect(foodKinds('Something homemade')).toEqual(['covered'])
-    expect(foodKinds('')).toEqual([])
+  it('has every photo it can ask for', () => {
+    for (const p of ['thali', ...FOOD_PHOTOS]) expect(photosThere.has(`${p}.webp`), p).toBe(true)
   })
 })
 
@@ -31,31 +55,39 @@ describe('plates on the bar', () => {
   })
 })
 
-describe('the figure', () => {
-  const shows = (name: string) => Object.values(moveFor(name) ?? {}).join(' ')
+describe('the exercise shown', () => {
+  it('has a moving picture for every exercise in the list', () => {
+    for (const name of EXERCISES) expect(clips.has(`${moveFor(name)?.id}.mp4`), name).toBe(true)
+  })
+  it('has a file for every exercise it knows', () => {
+    for (const line of EXERCISE_NAMES.split('\n')) {
+      const name = line.split('|')[0]
+      const id = moveFor(name)?.id
+      expect(id && clips.has(`${id}.mp4`), name).toBe(true)
+    }
+  })
   it.each([
-    ['Barbell bench press', 'bench barbell'],
-    ['Dumbbell chest press', 'bench dumbbell'],
-    ['Incline dumbbell press', 'incline dumbbell'],
-    ['Machine chest press', 'chestpress none'],
-    ['Dumbbell fly', 'benchfly dumbbell'],
-    ['Seated dumbbell press', 'seatedpress dumbbell'],
-    ['Smith machine squat', 'squat barbell'],
-    ['Front squat', 'frontsquat barbell'],
-    ['Bodyweight squat', 'squat none'],
-    ['Bulgarian split squat', 'lunge dumbbell'],
-    ['Romanian deadlift', 'hinge barbell'],
-    ['Kettlebell swing', 'hinge dumbbell'],
-    ['Lat pulldown', 'pulldown cable'],
-    ['Leg curl', 'legcurl none'],
-    ['Barbell curl', 'curl barbell'],
-    ['Walking lunge', 'lunge dumbbell'],
-    ['Treadmill run', 'run none'],
-    ['Brisk walk', 'walk none'],
-    ['डम्बल बेंच प्रेस', 'bench dumbbell'],
-  ])('does %s', (name, want) => expect(shows(name)).toBe(want))
-  it('never guesses: an exercise it cannot show properly is left to the muscle view', () => {
-    for (const name of ['Pallof press', 'Lying leg curl', 'Hamstring stretch', 'Bird dog', 'My own thing', '']) expect(moveFor(name)).toBeNull()
+    ['Rack pull', 'barbell-rack-pull'],
+    ['rackpull', 'barbell-rack-pull'],
+    ['Push press', 'barbell-push-press'],
+    ['Crunches', 'crunch'],
+    ['Side plank', 'side-plank'],
+    ['Standing db press', 'dumbbell-shoulder-press'],
+    ['Seated cable fly', 'cable-standing-chest-fly'],
+    ['Low to high cable fly', 'cable-low-to-high-fly'],
+    ['Incline Bench Press (Dumbbell)', 'dumbbell-incline-bench-press'],
+    ['Tricep push downs', 'cable-triceps-pushdown'],
+    ['dumbell curl', 'dumbbell-curl'],
+    ['Treadmill 20 min', 'treadmill-running'],
+    ['डम्बल बेंच प्रेस', 'dumbbell-bench-press'],
+    ['Recovery', 'childs-pose'],
+  ])('%s', (name, id) => expect(moveFor(name)?.id).toBe(id))
+  it('never guesses', () => {
+    for (const name of ['My own thing', 'press', 'Chest', 'Cricket', 'Warm up', 'Toe touches', '']) expect(moveFor(name), name).toBeNull()
+  })
+  it('works out plates only for a standard bar', () => {
+    expect(moveFor('Back squat')?.bar).toBe(true)
+    for (const name of ['Smith machine squat', 'Dumbbell row', 'T-bar row', 'Leg press']) expect(moveFor(name)?.bar, name).toBe(false)
   })
 })
 

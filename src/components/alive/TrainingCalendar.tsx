@@ -143,7 +143,7 @@ function DayDetail({ member, day }: { member: Member; day: MonthDay }) {
   const figure = day.recovery ? 'Recovery' : lines[0]?.name
   return (
     <div className="border-t border-border lg:border-t-0 lg:border-l">
-      {figure && <MoveStage name={figure} kg={lines[0]?.kg ?? null} className="h-56 rounded-none md:h-64" />}
+      {figure && <MoveStage name={figure} className="h-56 rounded-none md:h-64" />}
       <div className="p-4 md:p-6" aria-live="polite">
         <p className="text-sm text-muted-foreground">{full.format(date)}</p>
         <h3 className="font-display text-xl font-medium">{wordFor(day)}</h3>

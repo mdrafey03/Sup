@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { confirmAction } from '@/components/shared/confirm'
 import { Field } from '@/components/shared/fields'
+import { Credits } from '@/components/shared/Credits'
 import { PageHeader, Panel, SectionHeading } from '@/components/shared/page'
 import { SyncPanel } from '@/components/sync/SyncPanel'
 import { WhoopPanel } from '@/components/whoop/WhoopPanel'
@@ -300,6 +301,7 @@ export function SettingsPage() {
       <Devices />
       <Members />
       <DataPanel />
+      <Credits />
     </>
   )
 }

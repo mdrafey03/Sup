@@ -35,6 +35,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // Launch and share images are fetched when needed, not stored offline up front.
         globIgnores: ['**/splash-*.png', '**/social-share-*.png', '**/avatar-*.png'],
+        // Food photos are kept once seen, so the plate works in a gym with no signal.
+        runtimeCaching: [{ urlPattern: /\/food\/[a-z]+\.webp$/, handler: 'CacheFirst', options: { cacheName: 'food-photos', expiration: { maxEntries: 80 } } }],
       },
     }),
   ],

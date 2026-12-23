@@ -2,6 +2,8 @@ import { Check, ChevronLeft, ChevronRight, Copy, Droplets, LoaderCircle, Minus, 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { MoveStage, plateText } from '@/components/alive/MoveStage'
+import { Thali } from '@/components/alive/Thali'
+import { Scene } from '@/scenes/Scene'
 import { Field, TextAreaField } from '@/components/shared/fields'
 import { Panel } from '@/components/shared/page'
 import { Segmented } from '@/components/shared/Segmented'
@@ -11,10 +13,8 @@ import type { StringKey } from '@/i18n/strings'
 import { addDaysIso, dayIntake, dayScore, isoDay, sessionFor } from '@/lib/checkin-summary'
 import { CoachingApiError, coachingApi, coachingErrorMessage, type DailyLogData, type NutritionPlan, type TrainingPlan } from '@/lib/coaching-api'
 import { daySteps, fillFromLast, mealsWithOptions, type StepId } from '@/lib/client-steps'
-import { foodKinds } from '@/lib/foods'
 import { num } from '@/lib/metrics'
 import { cn } from '@/lib/utils'
-import { Scene } from '@/scenes/Scene'
 import { DaySticker } from './DaySticker'
 import { usePlans } from './MyPlan'
 
@@ -383,8 +383,7 @@ export function TodayLog() {
 /** The chosen meal on a thali. */
 function Plate({ text }: { text: string }) {
   const t = useT()
-  const props = useMemo(() => ({ items: foodKinds(text) }), [text])
-  return <Scene name="thali" props={props} label={text || t('day.emptyPlate')} className="h-60" />
+  return <Thali text={text} label={text || t('day.emptyPlate')} className="h-64" />
 }
 
 const NO_SETS: { w: string; r: string }[] = []
@@ -439,7 +438,7 @@ function ExerciseStep({
         </Button>
       </div>
 
-      <MoveStage name={exercise.name} kg={kg} done={done} />
+      <MoveStage name={exercise.name} lang={lang} />
       {plates && <p className="text-center text-sm">{plates}</p>}
 
       {last && (

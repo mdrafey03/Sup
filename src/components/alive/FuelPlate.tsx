@@ -3,12 +3,12 @@ import { useMemo, useState } from 'react'
 import { Panel } from '@/components/shared/page'
 import { todayKey } from '@/lib/dates'
 import { newId } from '@/lib/factory'
-import { foodKinds, regularFoods } from '@/lib/foods'
+import { regularFoods } from '@/lib/foods'
 import { formatNumber, num, round1 } from '@/lib/metrics'
 import { MEALS, type DayIndex, type FoodItem, type MealId, type NutritionDay, type WeekKey } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { Scene } from '@/scenes/Scene'
 import { mutateWithUndo, nutritionDraft, useMember } from '@/store/hub'
+import { Thali } from './Thali'
 
 /** The meal most likely being logged at this hour. */
 export function mealAt(hour: number): MealId {
@@ -25,8 +25,7 @@ export function FuelPlate({ week, day, nutrition }: { week: WeekKey; day: DayInd
   const member = useMember()
   const [meal, setMeal] = useState<MealId>(() => mealAt(new Date().getHours()))
   const foods = nutrition?.meals[meal] ?? []
-  const names = foods.map((f) => f.name).join('|')
-  const props = useMemo(() => ({ items: foodKinds(...names.split('|')) }), [names])
+  const names = foods.map((f) => f.name).join('\n')
   const regulars = useMemo(() => regularFoods(member, meal, todayKey()), [member, meal])
   const label = MEALS.find((m) => m.id === meal)?.label ?? ''
 
@@ -40,7 +39,7 @@ export function FuelPlate({ week, day, nutrition }: { week: WeekKey; day: DayInd
 
   return (
     <Panel className="mt-6 grid gap-4 md:grid-cols-2 md:items-center md:gap-6">
-      <Scene name="thali" props={props} label={foods.length ? `${label}: ${names.split('|').join(', ')}` : `${label}: an empty plate`} className="h-64 md:h-80" />
+      <Thali key={meal} text={names} label={foods.length ? `${label}: ${names.split('\n').join(', ')}` : `${label}: an empty plate`} className="h-64 md:h-80" />
       <div className="min-w-0">
         <div role="group" aria-label="Meal on the plate" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
           {MEALS.map((m) => (

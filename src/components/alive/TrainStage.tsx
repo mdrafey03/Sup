@@ -18,7 +18,7 @@ export function TrainStage({ member, week, day, fitness }: { member: Member; wee
   if (!list.length)
     return (
       <Panel className="mb-6 overflow-hidden rounded-3xl p-0 md:p-0">
-        <MoveStage name="Barbell bench press" kg={60} className="h-64 rounded-none md:h-72" />
+        <MoveStage name="Barbell bench press" className="h-64 rounded-none md:h-72" />
         <div className="p-5">
           <h2 className="font-display text-2xl font-medium tracking-[-0.02em]">Ready when you are</h2>
           <p className="mt-1 text-sm text-muted-foreground">Add an exercise below. You’ll see it here, with your weight on the bar.</p>
@@ -29,7 +29,6 @@ export function TrainStage({ member, week, day, fitness }: { member: Member; wee
   const undone = list.find((x) => x.sets.some((s) => !s.done))
   const now = (picked?.day === `${week}:${day}` && list.find((x) => x.id === picked.id)) || undone || list[0]
   const at = now.sets.findIndex((s) => !s.done)
-  const done = now.sets.filter((s) => s.done).length
   const set = now.sets[at]
   const last = now.previous?.sets[at]
   // The weight for this set: typed, else last time's, else the last one done today.
@@ -39,7 +38,7 @@ export function TrainStage({ member, week, day, fitness }: { member: Member; wee
   return (
     <Panel className="mb-6 overflow-hidden rounded-3xl p-0 md:p-0">
       <div className="md:grid md:grid-cols-[1.2fr_1fr] md:items-center">
-        {canShow(now.name) && <MoveStage name={now.name} kg={kg} done={done} className="h-72 rounded-none md:h-80" />}
+        {canShow(now.name) && <MoveStage name={now.name} className="h-72 rounded-none md:h-80" />}
         <div className="p-5 md:p-7">
           <p className="text-sm text-muted-foreground">{!now.sets.length ? 'Cardio' : at < 0 ? 'All sets done' : `Set ${at + 1} of ${now.sets.length}`}</p>
           <h2 className="mt-0.5 font-display text-2xl leading-tight font-medium tracking-[-0.02em] md:text-3xl">{now.name}</h2>

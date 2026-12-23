@@ -1,3 +1,4 @@
+import { Credits } from '@/components/shared/Credits'
 import { useT } from '@/i18n'
 import type { StringKey } from '@/i18n/strings'
 import { Accented } from '@/components/shared/page'
@@ -57,6 +58,7 @@ export function PrivacyPage() {
         <Accented text={t('privacy.title')} />
       </h1>
       <PrivacyNotice />
+      <Credits />
     </>
   )
 }

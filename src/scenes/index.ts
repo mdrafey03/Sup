@@ -1,10 +1,7 @@
-import { mover, type MoverProps } from './mover'
-import { hourglass, thali, type HourglassProps, type ThaliProps } from './objects'
+import { hourglass, type HourglassProps } from './objects'
 
 export { mountScene } from './engine'
-export const SCENES = { hourglass, thali, mover }
+export const SCENES = { hourglass }
 export interface SceneProps {
   hourglass: HourglassProps
-  thali: ThaliProps
-  mover: MoverProps
 }

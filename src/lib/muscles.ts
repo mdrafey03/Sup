@@ -20,7 +20,7 @@ const RULES: [RegExp, Muscle[], Muscle[]][] = [
   [/pull ?down|pull[- ]?up|chin[- ]?up|lat /, ['lats'], ['biceps', 'rearDelts']],
   [/row|t-bar|seal/, ['lats', 'upperBack'], ['biceps', 'rearDelts']],
   [/pullover/, ['lats'], ['chest']],
-  [/deadlift|rdl|good morning|hip hinge/, ['hamstrings', 'glutes'], ['upperBack', 'forearms']],
+  [/rack ?pull|deadlift|rdl|good morning|hip hinge/, ['hamstrings', 'glutes'], ['upperBack', 'forearms']],
   [/bench|chest press|push[- ]?up|dip|pec deck|fly|flye|cable cross/, ['chest'], ['frontDelts', 'triceps']],
   [/leg extension/, ['quads'], []],
   [/leg curl|hamstring|nordic/, ['hamstrings'], []],
