@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_MOMENTS, hourOf, nextMoment, spanLabel } from '@/lib/alive'
+import { comingMoments, DEFAULT_MOMENTS, hourOf, spanLabel } from '@/lib/alive'
 import { daySteps, fillFromLast } from '@/lib/client-steps'
 import type { NutritionPlan, TrainingPlan } from '@/lib/coaching-api'
 import { foodKinds } from '@/lib/foods'
@@ -37,12 +37,15 @@ describe('plates on the bar', () => {
 
 describe('the moment clock', () => {
   it('counts down to the next moment, over midnight too', () => {
-    expect(nextMoment(DEFAULT_MOMENTS, new Date(2026, 0, 5, 16, 45))).toEqual({ key: 'train', label: 'Train', minutes: 75 })
-    expect(nextMoment(DEFAULT_MOMENTS, new Date(2026, 0, 5, 23, 30))).toEqual({ key: 'wake', label: 'Wake', minutes: 420 })
+    expect(comingMoments(DEFAULT_MOMENTS, new Date(2026, 0, 5, 16, 45))[0]).toEqual({ key: 'train', label: 'Training', minutes: 75 })
+    expect(comingMoments(DEFAULT_MOMENTS, new Date(2026, 0, 5, 23, 30))[0]).toEqual({ key: 'wake', label: 'Wake', minutes: 420 })
+  })
+  it('moves on once training is done', () => {
+    expect(comingMoments(DEFAULT_MOMENTS, new Date(2026, 0, 5, 16, 45), true).map((m) => m.key)).toEqual(['dinner', 'sleep', 'wake'])
   })
   it('falls back when a time is cleared', () => {
     expect(hourOf('')).toBeNull()
-    expect(nextMoment({ ...DEFAULT_MOMENTS, train: '' }, new Date(2026, 0, 5, 17, 0)).key).toBe('train')
+    expect(comingMoments({ ...DEFAULT_MOMENTS, train: '' }, new Date(2026, 0, 5, 17, 0))[0].key).toBe('train')
     expect(spanLabel(75)).toBe('1 h 15 min')
     expect(spanLabel(120)).toBe('2 h')
   })

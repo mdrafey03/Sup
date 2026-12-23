@@ -10,7 +10,7 @@ import type { FitnessTest, GoalPeriod, InstagramKey, Member, WeekKey } from './t
 
 export const MOMENTS = [
   { key: 'wake', label: 'Wake', time: '06:30' },
-  { key: 'train', label: 'Train', time: '18:00' },
+  { key: 'train', label: 'Training', time: '18:00' },
   { key: 'dinner', label: 'Dinner', time: '20:30' },
   { key: 'sleep', label: 'Sleep', time: '23:00' },
 ] as const
@@ -26,13 +26,22 @@ export function hourOf(time: string): number | null {
   return Number(m[1]) + Number(m[2]) / 60
 }
 
-/** The next moment from now, and the minutes until it (tomorrow's first when today's are over). */
-export function nextMoment(times: MomentTimes, now: Date): { key: MomentKey; label: string; minutes: number } {
+export interface ComingMoment {
+  key: MomentKey
+  label: string
+  /** Minutes from now; a time already past today counts to tomorrow. */
+  minutes: number
+}
+
+/** The day's moments from now on, soonest first. Training drops out once it's done. */
+export function comingMoments(times: MomentTimes, now: Date, trained = false): ComingMoment[] {
   const at = now.getHours() * 60 + now.getMinutes()
-  return MOMENTS.map(({ key, label, time }) => {
-    const minutes = Math.round((hourOf(times[key]) ?? hourOf(time)!) * 60) - at
-    return { key, label, minutes: minutes > 0 ? minutes : minutes + 1440 }
-  }).sort((a, b) => a.minutes - b.minutes)[0]
+  return MOMENTS.filter((m) => !(trained && m.key === 'train'))
+    .map(({ key, label, time }) => {
+      const minutes = Math.round((hourOf(times[key]) ?? hourOf(time)!) * 60) - at
+      return { key, label, minutes: minutes > 0 ? minutes : minutes + 1440 }
+    })
+    .sort((a, b) => a.minutes - b.minutes)
 }
 
 export const spanLabel = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`)
