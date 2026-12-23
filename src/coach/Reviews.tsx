@@ -20,7 +20,7 @@ import {
   type TrainingPlan,
 } from '@/lib/coaching-api'
 import { cn } from '@/lib/utils'
-import { waLink } from './Board'
+import { waLink } from './board-text'
 
 /** Step 6: check-ins waiting for the coach, and the page to review one and reply. */
 

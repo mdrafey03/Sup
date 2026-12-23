@@ -1,3 +1,4 @@
+import { WaxSeal } from '@/components/alive/WaxSeal'
 import { logoUrl } from '@/components/brand/Logo'
 import { ChevronLeft, ChevronRight, Printer, RotateCcw, Stamp } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
@@ -894,6 +895,16 @@ export function ReportPage() {
           )}
         </div>
       </div>
+
+      {kind === 'weekly' && week.finalized && (
+        <div className="no-print mb-5 flex items-center gap-4">
+          <WaxSeal />
+          <div className="min-w-0">
+            <p className="font-display text-xl font-medium tracking-[-0.02em]">This week is sealed</p>
+            <p className="text-sm text-muted-foreground">{week.finalizedAt ? `Finalized ${week.finalizedAt}` : 'Finalized'}</p>
+          </div>
+        </div>
+      )}
 
       {kind === 'weekly' && <ReflectionEditor member={member} weekKey={key} />}
       <CoverSend member={member} kind={kind} periodKey={kind === 'weekly' ? key : month} />

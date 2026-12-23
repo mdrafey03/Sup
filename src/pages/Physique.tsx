@@ -1,3 +1,5 @@
+import { TapeGuide } from '@/components/alive/TapeGuide'
+import { useState } from 'react'
 import { LineTrendChart } from '@/components/charts/charts'
 import { Field } from '@/components/shared/fields'
 import { EmptyState, PageHeader, Panel, SectionHeading } from '@/components/shared/page'
@@ -25,6 +27,7 @@ export function PhysiquePage() {
   const data = useWeekData()
   const setWeek = useHub((s) => s.setWeek)
   const timeline = physiqueTimeline(member)
+  const [measuring, setMeasuring] = useState<PhysiqueKey | null>(null)
 
   const setField = (key: PhysiqueKey, value: string) =>
     mutate((m) => {
@@ -59,6 +62,9 @@ export function PhysiquePage() {
 
       <section>
         <SectionHeading title={`Week ${isoWeekNumber(week)} measurements`} />
+        <Panel className="sticky top-20 z-10 mb-3 bg-card py-2 md:static">
+          <TapeGuide field={measuring} />
+        </Panel>
         <Panel className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
           {PHYSIQUE_FIELDS.map((field) => (
             <Field
@@ -68,6 +74,7 @@ export function PhysiquePage() {
               numeric={!('text' in field)}
               placeholder={'text' in field ? '116/72' : undefined}
               value={data.physique[field.key] ?? ''}
+              onFocus={() => setMeasuring(field.key)}
               onChange={(v) => setField(field.key, v)}
             />
           ))}

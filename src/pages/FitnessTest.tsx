@@ -1,4 +1,5 @@
-import { Plus, Trash2 } from 'lucide-react'
+import { newBests } from '@/lib/alive'
+import { Plus, Trash2, Trophy } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { toast } from 'sonner'
 import { EnduranceHistory, StrengthHistory } from '@/components/fitness-test/history'
@@ -81,6 +82,7 @@ export function FitnessTestPage() {
   const tests = member.fitnessTests
   const [selectedId, setSelectedId] = useState<string | undefined>(tests[0]?.id)
   const test = tests.find((t) => t.id === selectedId) ?? tests[0]
+  const bests = test ? newBests(test) : []
 
   const edit = (recipe: (draft: FitnessTest, member: Member) => void) =>
     mutate((m) => {
@@ -160,6 +162,18 @@ export function FitnessTestPage() {
               Delete test
             </Button>
           </Panel>
+
+          {bests.length > 0 && (
+            <Panel className="mt-3 flex items-center gap-4 border-primary/40">
+              <Trophy className="size-7 shrink-0 text-primary" aria-hidden />
+              <div className="min-w-0">
+                <p className="font-display text-xl font-medium tracking-[-0.02em]">
+                  {bests.length === 1 ? 'A new personal best' : `${bests.length} new personal bests`}
+                </p>
+                <p className="text-sm text-muted-foreground">{bests.join(', ')}</p>
+              </div>
+            </Panel>
+          )}
 
           {FITNESS_TEST_SECTIONS.map((section) => (
             <Fragment key={section.title}>

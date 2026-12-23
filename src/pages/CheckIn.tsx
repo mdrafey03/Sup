@@ -1,3 +1,4 @@
+import { DayGlass } from '@/components/alive/DayGlass'
 import { BedDouble, Droplets, Dumbbell, Flame, Footprints, HeartPulse, Scale } from 'lucide-react'
 import { useState } from 'react'
 import { ReportCard } from '@/components/daily/DailyCard'
@@ -132,6 +133,9 @@ export function CheckInPage() {
   const scoreColor =
     body.score === null ? 'var(--muted-foreground)' : body.score >= 75 ? 'var(--success)' : body.score >= 55 ? 'var(--cardio)' : body.score >= 40 ? 'var(--warning)' : 'var(--destructive)'
 
+  // The glass follows the day as it is now, so nothing counts as missed before tonight.
+  const live = reviewDay(member, week, day, plan, false)
+
   const header = (
     <>
       <PageHeader
@@ -161,6 +165,13 @@ export function CheckInPage() {
         label="Day of the week"
         isLogged={(d) => Boolean(mode === 'morning' ? data.fitness[d]?.plan?.sentAt : data.fitness[d]?.checkIn?.sentAt)}
       />
+      {live.total > 0 && (
+        <DayGlass done={live.done} total={live.total} title={live.done === live.total ? 'Your moment. Earned.' : `${live.done} of ${live.total} goals done`}>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {live.done === live.total ? 'Every goal for the day is in the glass.' : 'Each goal you reach pours its share of the sand.'}
+          </p>
+        </DayGlass>
+      )}
     </>
   )
 

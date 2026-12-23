@@ -1,3 +1,4 @@
+import { MomentClock } from '@/components/alive/MomentClock'
 import { ArrowRight, CircleCheck, CircleDashed, ClipboardCheck, Cloud, Dumbbell, KeyRound, PartyPopper, Sparkles, Target, Utensils, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -289,6 +290,7 @@ export function Dashboard() {
       )}
 
       <TodayHero member={member} />
+      <MomentClock member={member} />
       <TodayStats member={member} />
       <div className="mb-4 grid gap-3 lg:grid-cols-[1.35fr_0.65fr]">
         <RoadCard member={member} />

@@ -1,4 +1,5 @@
-import { Check, Copy, Image as ImageIcon, LoaderCircle, MessageCircle } from 'lucide-react'
+import { WaxSeal } from '@/components/alive/WaxSeal'
+import { Copy, Image as ImageIcon, LoaderCircle, MessageCircle } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { toast } from 'sonner'
 import { Field } from '@/components/shared/fields'
@@ -111,8 +112,8 @@ export function SendBar({
           </Button>
         </div>
         {sentAt && (
-          <p className="flex items-center gap-1 text-sm font-semibold text-success">
-            <Check className="size-4" aria-hidden />
+          <p className="flex items-center gap-3 text-sm font-semibold text-success">
+            <WaxSeal size={52} />
             Sent {new Date(sentAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
           </p>
         )}

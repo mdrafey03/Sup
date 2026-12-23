@@ -4,9 +4,11 @@ import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { EmptyState, Panel, StatTile } from '@/components/shared/page'
 import { buttonVariants } from '@/components/ui/button'
-import { isoDay, parseDay } from '@/lib/checkin-summary'
+import { isoDay } from '@/lib/checkin-summary'
 import { coachingApi, coachingErrorMessage, type BoardFlag, type BoardRow } from '@/lib/coaching-api'
 import { cn } from '@/lib/utils'
+import { daysSince, nudgeText, waLink } from './board-text'
+import { GlassWall } from './GlassWall'
 import { STAGE_LABEL } from './Pipeline'
 
 /**
@@ -43,27 +45,6 @@ const FLAG_ICON: Record<BoardFlag['key'], string> = {
 }
 
 const CHECKIN_TEXT = { due: 'Check-in due', overdue: 'Check-in overdue', review: 'Check-in to review' } as const
-
-const daysSince = (from: string | null, today: string) => (from ? Math.round((parseDay(today).getTime() - parseDay(from).getTime()) / 86_400_000) : null)
-
-/** WhatsApp link: Indian 10-digit numbers get +91; no number opens the contact picker. */
-export function waLink(phone: string, text: string) {
-  let digits = phone.replace(/\D/g, '')
-  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1)
-  if (digits.length === 10) digits = `91${digits}`
-  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
-}
-
-function nudgeText(row: BoardRow, today: string) {
-  const first = row.name.split(' ')[0]
-  const quiet = daysSince(row.lastLog, today)
-  if (row.status === 'red')
-    return quiet === null
-      ? `Hi ${first}, haven't seen your first log yet. All good? Even a quick one (weight, water, steps) helps me coach you.`
-      : `Hi ${first}, haven't seen your log for ${quiet} days. All good? Even a quick one helps me keep your plan on track.`
-  if (row.checkin === 'overdue' || row.checkin === 'due') return `Hi ${first}, your check-in is waiting in the app. 5 minutes, and I'll reply with next week's changes.`
-  return `Hi ${first}, quick reminder to log today. You've got this.`
-}
 
 const needsAttention = (r: BoardRow) => r.status === 'red' || r.checkin === 'overdue' || r.checkin === 'review' || r.flags.length > 0
 
@@ -196,6 +177,7 @@ export function ClientBoard() {
           </ul>
         </Panel>
       )}
+      <GlassWall rows={rows} today={today} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatTile label="Active clients" value={String(active.length)} />
         <StatTile label="Logged today" value={String(rows.filter((r) => r.status === 'green').length)} note={`of ${active.length}`} />

@@ -22,6 +22,7 @@ interface FieldProps {
   numeric?: boolean
   type?: string
   disabled?: boolean
+  onFocus?: () => void
 }
 
 export function Field({
@@ -35,6 +36,7 @@ export function Field({
   numeric,
   type = 'text',
   disabled,
+  onFocus,
 }: FieldProps) {
   const id = useId()
   return (
@@ -52,6 +54,7 @@ export function Field({
           disabled={disabled}
           placeholder={placeholder}
           aria-describedby={hint ? `${id}-hint` : undefined}
+          onFocus={onFocus}
           onChange={(e) => onChange(numeric ? sanitizeNumber(e.target.value) : e.target.value)}
           className={cn('h-11 tabular-nums', unit && 'pr-12')}
         />

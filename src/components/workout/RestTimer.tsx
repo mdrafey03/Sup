@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { create } from 'zustand'
+import { MiniGlass } from '@/components/alive/MiniGlass'
 import { Button } from '@/components/ui/button'
 
 const KEY = 'fittrack-rest-seconds'
@@ -83,8 +84,7 @@ export function RestTimer() {
           exit={{ opacity: 0, y: 20 }}
           className="no-print glass-strong fixed inset-x-3 bottom-[calc(max(12px,env(safe-area-inset-bottom))+76px)] z-40 mx-auto flex max-w-sm items-center gap-2 overflow-hidden rounded-2xl p-2 pl-4 lg:right-6 lg:bottom-6 lg:left-auto lg:mx-0"
         >
-          <span aria-hidden className="absolute inset-y-0 left-0 bg-train/15" style={{ width: `${pct * 100}%` }} />
-          <Timer className="relative size-4 shrink-0 text-train" aria-hidden />
+          <MiniGlass level={pct} className="h-12 w-8 shrink-0" />
           <span className="relative mr-auto font-display text-xl font-black tabular-nums">{clock(left)}</span>
           <Button variant="ghost" size="icon-sm" className="relative" aria-label="15 seconds less" onClick={() => adjust(-15)}>
             <Minus aria-hidden />

@@ -1,6 +1,7 @@
 import { CopyPlus, Plus, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
+import { FuelPlate } from '@/components/alive/FuelPlate'
 import { DailyBarChart } from '@/components/charts/charts'
 import { DayTabs, useDaySelection } from '@/components/shared/DayTabs'
 import { CellInput } from '@/components/shared/fields'
@@ -402,6 +403,8 @@ export function NutritionPage() {
 
       <SectionHeading title={`${DAY_LONG[day - 1]} totals`} description={formatDayMonth(dateOfDay(week, day))} />
       <MacroTiles day={dayMacros(nutrition)} week={weekMacros(data)} targets={nutritionTargets(member, week)} />
+
+      <FuelPlate week={week} day={day} nutrition={nutrition} />
 
       <div className="mt-6 flex flex-col gap-3">
         {MEALS.map((meal) => (

@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest'
+import { DEFAULT_MOMENTS, hourOf, nextMoment, spanLabel } from '@/lib/alive'
+import { daySteps, fillFromLast } from '@/lib/client-steps'
+import type { NutritionPlan, TrainingPlan } from '@/lib/coaching-api'
+import { foodKinds } from '@/lib/foods'
+import { gearFor, platesFor } from '@/lib/gear'
+
+describe('food on the thali', () => {
+  it('finds each dish once, in order', () => {
+    expect(foodKinds('2 roti, dal, sabzi, curd')).toEqual(['roti', 'dal', 'sabzi', 'curd'])
+    expect(foodKinds('Poha with peanuts, 2 eggs')).toEqual(['rice', 'nuts', 'eggs'])
+    expect(foodKinds('2 रोटी, दाल, सब्ज़ी, दही')).toEqual(['roti', 'dal', 'sabzi', 'curd'])
+  })
+  it('covers the bowl for a food it does not know', () => {
+    expect(foodKinds('Something homemade')).toEqual(['covered'])
+    expect(foodKinds('')).toEqual([])
+  })
+})
+
+describe('plates on the bar', () => {
+  it('loads each side, heaviest first', () => {
+    expect(platesFor(100)).toEqual({ side: [25, 15], total: 100 })
+    expect(platesFor(62.5)).toEqual({ side: [20, 1.25], total: 62.5 })
+  })
+  it('shows the bare bar, and the nearest weight below when plates cannot make it', () => {
+    expect(platesFor(20)).toEqual({ side: [], total: 20 })
+    expect(platesFor(61)).toEqual({ side: [20], total: 60 })
+  })
+  it('knows free weights from machines', () => {
+    expect(gearFor('Barbell bench press')).toBe('barbell')
+    expect(gearFor('Dumbbell bench press')).toBe('dumbbell')
+    expect(gearFor('Smith machine squat')).toBe('body')
+    expect(gearFor('Lat pulldown')).toBe('body')
+    expect(gearFor('डम्बल बेंच प्रेस')).toBe('dumbbell')
+  })
+})
+
+describe('the moment clock', () => {
+  it('counts down to the next moment, over midnight too', () => {
+    expect(nextMoment(DEFAULT_MOMENTS, new Date(2026, 0, 5, 16, 45))).toEqual({ key: 'train', label: 'Train', minutes: 75 })
+    expect(nextMoment(DEFAULT_MOMENTS, new Date(2026, 0, 5, 23, 30))).toEqual({ key: 'wake', label: 'Wake', minutes: 420 })
+  })
+  it('falls back when a time is cleared', () => {
+    expect(hourOf('')).toBeNull()
+    expect(nextMoment({ ...DEFAULT_MOMENTS, train: '' }, new Date(2026, 0, 5, 17, 0)).key).toBe('train')
+    expect(spanLabel(75)).toBe('1 h 15 min')
+    expect(spanLabel(120)).toBe('2 h')
+  })
+})
+
+describe("the client's day", () => {
+  const rest = { rest: true, name: '', warmup: '', cardio: '', exercises: [] }
+  const push = { ...rest, rest: false, name: 'Push', exercises: ['a', 'b'].map((id) => ({ id, name: id, sets: '3', reps: '8', rest: '', effort: '', note: '', video: '' })) }
+  const training = { startDate: '2026-01-05', days: { mon: push, tue: rest, wed: rest, thu: rest, fri: rest, sat: rest, sun: rest }, progression: '', note: '' } as unknown as TrainingPlan
+  const nutrition = { targets: {}, meals: [{ id: 'm1', name: 'Lunch', options: [{ id: 'o1', text: 'Dal', kcal: '', protein: '' }] }] } as unknown as NutritionPlan
+
+  it('fills step by step', () => {
+    const at = (log: Parameters<typeof daySteps>[0]) => Object.fromEntries(daySteps(log, '2026-01-05', training, nutrition).map((s) => [s.id, s.done]))
+    expect(at({})).toEqual({ morning: 0, training: 0, food: 0, water: 0 })
+    expect(at({ training: { sets: { a: [{ w: '40', r: '8' }] } } }).training).toBe(0.5)
+    expect(at({ training: { done: true }, food: { m1: { option: 'o1' } }, water: '2', steps: '8000', weight: '78', sleep: '7', ratings: { energy: 7 } })).toEqual({ morning: 1, training: 1, food: 1, water: 1 })
+  })
+  it('does not ask for training on a rest day', () => {
+    expect(daySteps({}, '2026-01-06', training, null).map((s) => s.id)).toEqual(['morning', 'water'])
+  })
+  it('fills only empty sets from last time', () => {
+    expect(fillFromLast([{ w: '45', r: '6' }], [{ w: '40', r: '8' }, { w: '40', r: '7' }], 3)).toEqual([
+      { w: '45', r: '6' },
+      { w: '40', r: '7' },
+      { w: '40', r: '7' },
+    ])
+  })
+})

@@ -1,3 +1,5 @@
+import { paceLeft } from '@/lib/alive'
+import { todayKey } from '@/lib/dates'
 import { ChevronLeft, ChevronRight, CopyPlus, Footprints, Sparkles, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Field } from '@/components/shared/fields'
@@ -41,8 +43,10 @@ function GoalCard({ goal, period, periodKey }: { goal: ResolvedGoal; period: Goa
       ? 'Filled from your logs. Type to override.'
       : 'From your latest Physique record.'
 
-  const perDay =
-    metric.kind === 'total' && goal.target
+  const pace = paceLeft(goal, period, periodKey, todayKey())
+  const perDay = pace
+    ? `${formatNumber(pace.perDay, 0)} a day gets you there`
+    : metric.kind === 'total' && goal.target
       ? `About ${formatNumber(goal.target / goal.days, 0)} a day`
       : undefined
 

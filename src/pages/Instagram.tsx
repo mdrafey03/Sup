@@ -1,9 +1,10 @@
+import { sinceLast } from '@/lib/alive'
 import { DailyBarChart, LineTrendChart } from '@/components/charts/charts'
 import { Field, TextAreaField } from '@/components/shared/fields'
 import { PageHeader, Panel, SectionHeading } from '@/components/shared/page'
 import { PhotoSlot } from '@/components/shared/PhotoSlot'
 import { isoWeekNumber } from '@/lib/dates'
-import { num } from '@/lib/metrics'
+import { formatNumber, num } from '@/lib/metrics'
 import type { ContentSlotId, InstagramKey, PhotoRef } from '@/lib/types'
 import { CONTENT_SLOTS, INSTAGRAM_FIELDS, RETIRED_CONTENT_SLOT } from '@/lib/types'
 import { mutate, useMember, useSelectedWeek, useWeekData, weekDraft } from '@/store/hub'
@@ -40,6 +41,19 @@ export function InstagramPage() {
   // A photo saved in the slot this page used to have stays visible rather than vanishing.
   const slots = data.content[RETIRED_CONTENT_SLOT.id]?.photo ? [...CONTENT_SLOTS, RETIRED_CONTENT_SLOT] : CONTENT_SLOTS
 
+  /** Under each number: how it moved since the last week that has one. */
+  const moved = (key: InstagramKey) => {
+    const change = sinceLast(member, week, key)?.change
+    if (change === undefined || change === null) return undefined
+    if (change === 0) return 'Same as last time'
+    return (
+      <span className={change > 0 ? 'text-success' : undefined}>
+        {change > 0 ? '+' : '−'}
+        {formatNumber(Math.abs(change))} since last time
+      </span>
+    )
+  }
+
   return (
     <>
       <PageHeader eyebrow="Instagram" title="Weekly reach & content" description="Track this week's numbers and the screenshots that go with them." />
@@ -51,6 +65,7 @@ export function InstagramPage() {
             label={field.label}
             unit={field.unit}
             numeric
+            hint={moved(field.key)}
             value={data.instagram[field.key] ?? ''}
             onChange={(v) => set(field.key, v)}
           />

@@ -1,3 +1,4 @@
+import { TrainingCalendar } from '@/components/alive/TrainingCalendar'
 import { ArrowDown, ArrowUp, Camera, Trophy } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -155,6 +156,8 @@ export function ProgressPage() {
         title="The journey"
         description="Body fat, weight, photos and strength over time, compared only with where you started."
       />
+
+      <TrainingCalendar member={member} />
 
       <Panel className="mb-8 flex flex-col items-center gap-6 rounded-3xl p-6 md:flex-row md:p-8">
         <ProgressRing value={hero.pct ?? 0} size={176} stroke={14} color="var(--body)" label="Body-fat goal progress">

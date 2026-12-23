@@ -1,4 +1,6 @@
-import { Check, Dumbbell, Footprints, History, Link2, Plus, X } from 'lucide-react'
+import { Check, Dumbbell, Eye, EyeOff, Footprints, History, Link2, Plus, X } from 'lucide-react'
+import { useState } from 'react'
+import { canStage, SetStage } from '@/components/alive/SetStage'
 import { DailyBarChart } from '@/components/charts/charts'
 import { DayTabs, useDaySelection } from '@/components/shared/DayTabs'
 import { CellInput, Field } from '@/components/shared/fields'
@@ -14,6 +16,7 @@ import {
   daySteps,
   formatNumber,
   hasActivity,
+  num,
   trainingDays,
   weekBurn,
   weekSteps,
@@ -198,7 +201,20 @@ function useSessionContext(session: Session) {
 }
 
 /** A normal exercise: as many sets as needed, each ticked off as it's done. */
-function ExerciseCard({ exercise, number, session }: { exercise: Exercise; number: number; session: Session }) {
+function ExerciseCard({
+  exercise,
+  number,
+  session,
+  staged,
+  onStage,
+}: {
+  exercise: Exercise
+  number: number
+  session: Session
+  /** The 3D view is open on this card (one card at a time). */
+  staged: boolean
+  onStage: (open: boolean) => void
+}) {
   const fallback = `Exercise ${number}`
   const name = exerciseName(exercise, fallback)
   const kind = exercise.kind ?? 'strength'
@@ -218,11 +234,24 @@ function ExerciseCard({ exercise, number, session }: { exercise: Exercise; numbe
     if (nowDone) navigator.vibrate?.(15)
   }
   const doneCount = exercise.sets.filter((x) => x.done).length
+  const stageable = kind === 'strength' && canStage(exercise.name)
+  // The weight for the set you're on: typed, else last time's, else the last one done.
+  const current = exercise.sets.findIndex((x) => !x.done)
+  const kg =
+    num(exercise.sets[current]?.w) ??
+    num(previous?.sets[current]?.w) ??
+    num(exercise.sets.findLast((x) => num(x.w) !== null)?.w) ??
+    null
 
   return (
     <Panel>
       <ExerciseHeader exercise={exercise} tag={String(number)} fallback={fallback} session={session} />
       <LastTime previous={previous} />
+      {stageable && staged && (
+        <div className="mt-3">
+          <SetStage name={exercise.name} kg={kg} done={doneCount} />
+        </div>
+      )}
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
         {exercise.sets.map((set, s) => (
           <fieldset
@@ -275,10 +304,16 @@ function ExerciseCard({ exercise, number, session }: { exercise: Exercise; numbe
           Add set
         </button>
       </div>
-      {doneCount > 0 && (
-        <p className="mt-2 text-xs font-semibold text-success">
-          {doneCount} of {exercise.sets.length} sets done
-        </p>
+      {(doneCount > 0 || stageable) && (
+        <div className="mt-2 flex min-h-9 items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-success">{doneCount > 0 && `${doneCount} of ${exercise.sets.length} sets done`}</p>
+          {stageable && (
+            <Button variant="ghost" size="sm" aria-expanded={staged} onClick={() => onStage(!staged)}>
+              {staged ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+              {staged ? 'Hide' : 'Show it'}
+            </Button>
+          )}
+        </div>
       )}
     </Panel>
   )
@@ -507,6 +542,10 @@ export function FitnessPage() {
   const fitness = data.fitness[day]
   const session: Session = { week, day }
   const blocks = sessionBlocks(fitness?.strength ?? [])
+  // One 3D view at a time. Until one is picked: the first exercise with sets left to do.
+  const [picked, setPicked] = useState<{ day: DayIndex; id: string | null } | null>(null)
+  const [autoStage] = useState(() => fitness?.strength.find((x) => !x.group && x.kind !== 'cardio' && canStage(x.name) && x.sets.some((s) => !s.done))?.id ?? null)
+  const stagedId = picked?.day === day ? picked.id : autoStage
 
   const setField = (key: 'type' | 'burn' | 'steps' | 'notes' | 'sleep' | 'rhr' | 'minutes' | 'weight', value: string) =>
     mutate((m) => {
@@ -616,7 +655,14 @@ export function FitnessPage() {
           <div className="flex flex-col gap-3">
             {blocks.map((block) =>
               block.type === 'single' ? (
-                <ExerciseCard key={block.exercise.id} exercise={block.exercise} number={block.number} session={session} />
+                <ExerciseCard
+                  key={block.exercise.id}
+                  exercise={block.exercise}
+                  number={block.number}
+                  session={session}
+                  staged={stagedId === block.exercise.id}
+                  onStage={(open) => setPicked({ day, id: open ? block.exercise.id : null })}
+                />
               ) : (
                 <SupersetCard
                   key={block.group}

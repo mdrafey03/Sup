@@ -7,6 +7,6 @@ const load = () => import('./share-card')
 
 export const preloadShareCard = () => void load().catch(() => {})
 
-export async function shareCardImage(node: HTMLElement, name: string) {
-  return (await load()).shareCardImage(node, name)
+export async function shareCardImage(node: HTMLElement, name: string, background?: string) {
+  return (await load()).shareCardImage(node, name, background)
 }
