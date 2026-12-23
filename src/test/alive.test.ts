@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { comingMoments, DEFAULT_MOMENTS, hourOf, spanLabel } from '@/lib/alive'
+import { comingMoments, DEFAULT_MOMENTS, hourOf, monthDays, spanLabel } from '@/lib/alive'
 import { daySteps, fillFromLast } from '@/lib/client-steps'
 import type { NutritionPlan, TrainingPlan } from '@/lib/coaching-api'
 import { foodKinds } from '@/lib/foods'
-import { gearFor, platesFor } from '@/lib/gear'
+import { blankFitnessDay, blankWeek } from '@/lib/factory'
+import { platesFor } from '@/lib/gear'
+import { moveFor } from '@/lib/moves'
+import type { Member } from '@/lib/types'
 
 describe('food on the thali', () => {
   it('finds each dish once, in order', () => {
@@ -26,12 +29,54 @@ describe('plates on the bar', () => {
     expect(platesFor(20)).toEqual({ side: [], total: 20 })
     expect(platesFor(61)).toEqual({ side: [20], total: 60 })
   })
-  it('knows free weights from machines', () => {
-    expect(gearFor('Barbell bench press')).toBe('barbell')
-    expect(gearFor('Dumbbell bench press')).toBe('dumbbell')
-    expect(gearFor('Smith machine squat')).toBe('body')
-    expect(gearFor('Lat pulldown')).toBe('body')
-    expect(gearFor('डम्बल बेंच प्रेस')).toBe('dumbbell')
+})
+
+describe('the figure', () => {
+  const shows = (name: string) => Object.values(moveFor(name) ?? {}).join(' ')
+  it.each([
+    ['Barbell bench press', 'bench barbell'],
+    ['Dumbbell chest press', 'bench dumbbell'],
+    ['Incline dumbbell press', 'incline dumbbell'],
+    ['Machine chest press', 'chestpress none'],
+    ['Dumbbell fly', 'benchfly dumbbell'],
+    ['Seated dumbbell press', 'seatedpress dumbbell'],
+    ['Smith machine squat', 'squat barbell'],
+    ['Front squat', 'frontsquat barbell'],
+    ['Bodyweight squat', 'squat none'],
+    ['Bulgarian split squat', 'lunge dumbbell'],
+    ['Romanian deadlift', 'hinge barbell'],
+    ['Kettlebell swing', 'hinge dumbbell'],
+    ['Lat pulldown', 'pulldown cable'],
+    ['Leg curl', 'legcurl none'],
+    ['Barbell curl', 'curl barbell'],
+    ['Walking lunge', 'lunge dumbbell'],
+    ['Treadmill run', 'run none'],
+    ['Brisk walk', 'walk none'],
+    ['डम्बल बेंच प्रेस', 'bench dumbbell'],
+  ])('does %s', (name, want) => expect(shows(name)).toBe(want))
+  it('never guesses: an exercise it cannot show properly is left to the muscle view', () => {
+    for (const name of ['Pallof press', 'Lying leg curl', 'Hamstring stretch', 'Bird dog', 'My own thing', '']) expect(moveFor(name)).toBeNull()
+  })
+})
+
+describe('the month in Progress', () => {
+  const member = { weeks: {} } as unknown as Member
+  const week = (member.weeks['2026-12-14'] = blankWeek())
+  week.fitness[1] = { ...blankFitnessDay(), strength: [{ id: 'a', name: 'Back squat', sets: [] }] }
+  week.fitness[2] = { ...blankFitnessDay(), cardio: [{ id: 'b', activity: 'Running', duration: '30', distance: '', calories: '', hr: '' }] }
+  week.fitness[3] = { ...blankFitnessDay(), sleep: '8' }
+  week.fitness[4] = { ...blankFitnessDay(), steps: '9000' }
+  const on = (date: string, today = '2026-12-17') => monthDays(member, '2026-12', today).find((d) => d.date === date)
+  it('tells strength, cardio and recovery apart', () => {
+    expect(on('2026-12-14')).toMatchObject({ strength: true, cardio: false, recovery: false })
+    expect(on('2026-12-15')).toMatchObject({ strength: false, cardio: true, recovery: false })
+    expect(on('2026-12-16')).toMatchObject({ strength: false, cardio: false, recovery: true })
+  })
+  it('does not call today, the future or an unlogged day recovery', () => {
+    expect(on('2026-12-17')?.recovery).toBe(false)
+    expect(on('2026-12-17', '2026-12-18')?.recovery).toBe(true)
+    expect(on('2026-12-10')?.recovery).toBe(false)
+    expect(on('2026-12-20')).toMatchObject({ future: true, recovery: false })
   })
 })
 

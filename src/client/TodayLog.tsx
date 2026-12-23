@@ -1,7 +1,7 @@
 import { Check, ChevronLeft, ChevronRight, Copy, Droplets, LoaderCircle, Minus, Plus } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { canStage, SetStage } from '@/components/alive/SetStage'
+import { MoveStage, plateText } from '@/components/alive/MoveStage'
 import { Field, TextAreaField } from '@/components/shared/fields'
 import { Panel } from '@/components/shared/page'
 import { Segmented } from '@/components/shared/Segmented'
@@ -419,6 +419,7 @@ function ExerciseStep({
   const done = sets.filter((s) => s.r).length
   // The weight on the bar: this set's, else the last one typed, else last time's.
   const kg = num(sets[Math.min(done, count - 1)]?.w) ?? num(sets.findLast((s) => num(s.w) !== null)?.w) ?? num(last?.[0]?.w)
+  const plates = plateText(exercise.name, kg, lang)
   return (
     <div className="grid gap-3">
       <div className="flex items-center justify-between gap-2">
@@ -438,7 +439,8 @@ function ExerciseStep({
         </Button>
       </div>
 
-      {canStage(exercise.name) && <SetStage name={exercise.name} kg={kg} done={done} lang={lang} />}
+      <MoveStage name={exercise.name} kg={kg} done={done} />
+      {plates && <p className="text-center text-sm">{plates}</p>}
 
       {last && (
         <div className="flex flex-wrap items-center justify-between gap-2">

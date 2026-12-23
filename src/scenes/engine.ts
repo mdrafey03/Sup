@@ -241,7 +241,7 @@ export function drawn(w: number, h: number, paint: (c: CanvasRenderingContext2D)
 }
 
 /** An invisible floor that only catches shadows. */
-export function floor(scene: THREE.Scene, y: number, opacity = 0.4) {
+export function floor(scene: THREE.Object3D, y: number, opacity = 0.4) {
   const f = mesh(new THREE.CircleGeometry(16, 40), new THREE.ShadowMaterial({ opacity }), 0, y, 0)
   f.castShadow = false
   f.rotation.x = -Math.PI / 2

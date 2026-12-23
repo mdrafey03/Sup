@@ -1,6 +1,7 @@
 import { Check, Dumbbell, Eye, EyeOff, Footprints, History, Link2, Plus, X } from 'lucide-react'
 import { useState } from 'react'
-import { canStage, SetStage } from '@/components/alive/SetStage'
+import { canShow, MoveStage, plateText } from '@/components/alive/MoveStage'
+import { TrainStage } from '@/components/alive/TrainStage'
 import { DailyBarChart } from '@/components/charts/charts'
 import { DayTabs, useDaySelection } from '@/components/shared/DayTabs'
 import { CellInput, Field } from '@/components/shared/fields'
@@ -205,15 +206,10 @@ function ExerciseCard({
   exercise,
   number,
   session,
-  staged,
-  onStage,
 }: {
   exercise: Exercise
   number: number
   session: Session
-  /** The 3D view is open on this card (one card at a time). */
-  staged: boolean
-  onStage: (open: boolean) => void
 }) {
   const fallback = `Exercise ${number}`
   const name = exerciseName(exercise, fallback)
@@ -234,7 +230,8 @@ function ExerciseCard({
     if (nowDone) navigator.vibrate?.(15)
   }
   const doneCount = exercise.sets.filter((x) => x.done).length
-  const stageable = kind === 'strength' && canStage(exercise.name)
+  const [staged, setStaged] = useState(false)
+  const stageable = kind === 'strength' && canShow(exercise.name)
   // The weight for the set you're on: typed, else last time's, else the last one done.
   const current = exercise.sets.findIndex((x) => !x.done)
   const kg =
@@ -242,6 +239,7 @@ function ExerciseCard({
     num(previous?.sets[current]?.w) ??
     num(exercise.sets.findLast((x) => num(x.w) !== null)?.w) ??
     null
+  const plates = plateText(exercise.name, kg)
 
   return (
     <Panel>
@@ -249,7 +247,8 @@ function ExerciseCard({
       <LastTime previous={previous} />
       {stageable && staged && (
         <div className="mt-3">
-          <SetStage name={exercise.name} kg={kg} done={doneCount} />
+          <MoveStage name={exercise.name} kg={kg} done={doneCount} />
+          {plates && <p className="mt-2 text-center text-sm">{plates}</p>}
         </div>
       )}
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
@@ -308,7 +307,7 @@ function ExerciseCard({
         <div className="mt-2 flex min-h-9 items-center justify-between gap-2">
           <p className="text-xs font-semibold text-success">{doneCount > 0 && `${doneCount} of ${exercise.sets.length} sets done`}</p>
           {stageable && (
-            <Button variant="ghost" size="sm" aria-expanded={staged} onClick={() => onStage(!staged)}>
+            <Button variant="ghost" size="sm" aria-expanded={staged} onClick={() => setStaged(!staged)}>
               {staged ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
               {staged ? 'Hide' : 'Show it'}
             </Button>
@@ -537,15 +536,12 @@ function CardioRow({ row, index, week, day }: { row: CardioEntry; index: number;
 
 export function FitnessPage() {
   const week = useSelectedWeek()
+  const member = useMember()
   const data = useWeekData()
   const [day, setDay] = useDaySelection(week)
   const fitness = data.fitness[day]
   const session: Session = { week, day }
   const blocks = sessionBlocks(fitness?.strength ?? [])
-  // One 3D view at a time. Until one is picked: the first exercise with sets left to do.
-  const [picked, setPicked] = useState<{ day: DayIndex; id: string | null } | null>(null)
-  const [autoStage] = useState(() => fitness?.strength.find((x) => !x.group && x.kind !== 'cardio' && canStage(x.name) && x.sets.some((s) => !s.done))?.id ?? null)
-  const stagedId = picked?.day === day ? picked.id : autoStage
 
   const setField = (key: 'type' | 'burn' | 'steps' | 'notes' | 'sleep' | 'rhr' | 'minutes' | 'weight', value: string) =>
     mutate((m) => {
@@ -579,6 +575,8 @@ export function FitnessPage() {
         label="Day of the week"
         isLogged={(d) => hasActivity(data.fitness[d])}
       />
+
+      <TrainStage member={member} week={week} day={day} fitness={fitness} />
 
       <div className="mb-6 grid grid-cols-3 gap-3">
         <StatTile label="Training days" value={`${trainingDays(data)}/7`} />
@@ -660,8 +658,6 @@ export function FitnessPage() {
                   exercise={block.exercise}
                   number={block.number}
                   session={session}
-                  staged={stagedId === block.exercise.id}
-                  onStage={(open) => setPicked({ day, id: open ? block.exercise.id : null })}
                 />
               ) : (
                 <SupersetCard

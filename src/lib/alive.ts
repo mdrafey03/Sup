@@ -1,7 +1,7 @@
-import { addDays, dayIndexOf, fromDateKey, mondayOf, toDateKey, weekKeyOf } from './dates'
+import { datesInMonth, dayIndexOf, toDateKey, weekKeyOf } from './dates'
 import { prChange } from './fitness-test'
 import { periodDates, type ResolvedGoal } from './goals'
-import { hasTraining, num } from './metrics'
+import { hasActivity, hasFoodLogged, num } from './metrics'
 import type { FitnessTest, GoalPeriod, InstagramKey, Member, WeekKey } from './types'
 
 /** The small live facts shown around the app: the day's moments, pace, bests and changes. */
@@ -46,24 +46,34 @@ export function comingMoments(times: MomentTimes, now: Date, trained = false): C
 
 export const spanLabel = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`)
 
-/* ---------- Progress: every training day, week by week ---------- */
+/* ---------- Progress: the month, day by day ---------- */
 
-export interface CalendarDay {
+export interface MonthDay {
   date: string
-  state: 'trained' | 'rest' | 'future'
+  strength: boolean
+  cardio: boolean
+  /** No training, but the day was logged. A day with nothing logged is left blank, never called recovery. */
+  recovery: boolean
+  future: boolean
 }
 
-/** The last `weeks` weeks as columns of seven days, oldest first. */
-export function trainingCalendar(member: Member, today: string, weeks: number): CalendarDay[][] {
-  const thisMonday = mondayOf(fromDateKey(today))
-  return Array.from({ length: weeks }, (_, w) =>
-    Array.from({ length: 7 }, (_, d) => {
-      const day = addDays(thisMonday, (w - weeks + 1) * 7 + d)
-      const date = toDateKey(day)
-      const trained = hasTraining(member.weeks[weekKeyOf(day)]?.fitness[dayIndexOf(day)])
-      return { date, state: date > today ? ('future' as const) : trained ? ('trained' as const) : ('rest' as const) }
-    }),
-  )
+export function monthDays(member: Member, month: string, today: string): MonthDay[] {
+  return datesInMonth(month).map((d) => {
+    const date = toDateKey(d)
+    const week = member.weeks[weekKeyOf(d)]
+    const fit = week?.fitness[dayIndexOf(d)]
+    const strength = Boolean(fit?.strength.some((x) => x.name.trim() && x.kind !== 'cardio'))
+    const cardio = Boolean(fit?.strength.some((x) => x.name.trim() && x.kind === 'cardio') || fit?.cardio.some((x) => x.activity.trim() || num(x.duration)))
+    const logged = hasActivity(fit) || num(fit?.sleep) !== null || num(fit?.recovery) !== null || num(fit?.weight) !== null || hasFoodLogged(week?.nutrition[dayIndexOf(d)])
+    // Today isn't a recovery day until it's over: the session may still come.
+    return { date, strength, cardio, recovery: !strength && !cardio && logged && date < today, future: date > today }
+  })
+}
+
+/** The first month with anything in it, so the calendar doesn't page back into nothing. */
+export const firstMonth = (member: Member, today: string) => {
+  const first = Object.keys(member.weeks).sort()[0]
+  return first && first < today ? first.slice(0, 7) : today.slice(0, 7)
 }
 
 /* ---------- Goals: what's needed from here ---------- */

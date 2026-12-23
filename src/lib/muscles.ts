@@ -40,6 +40,16 @@ export function musclesFor(name: string): { primary: Muscle[]; secondary: Muscle
 }
 
 /** Training volume per muscle (kg × reps; bodyweight sets count reps × 10). */
+const PLAIN: Record<Muscle, string> = {
+  chest: 'chest', frontDelts: 'front shoulders', sideDelts: 'side shoulders', rearDelts: 'rear shoulders', lats: 'lats', upperBack: 'upper back', biceps: 'biceps', triceps: 'triceps',
+  forearms: 'forearms', core: 'core', glutes: 'glutes', quads: 'quads', hamstrings: 'hamstrings', calves: 'calves',
+}
+/** "Works chest, triceps": the muscles an exercise mainly trains, or '' when unknown. */
+export function muscleText(name: string): string {
+  const { primary } = musclesFor(name)
+  return primary.length ? `Works ${primary.map((m) => PLAIN[m]).join(', ')}` : ''
+}
+
 export function muscleVolume(days: DayEntry[], from: string, to: string): Record<Muscle, number> {
   const out = Object.fromEntries(MUSCLES.map((m) => [m, 0])) as Record<Muscle, number>
   for (const d of days) {

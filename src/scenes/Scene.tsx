@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import type { MountedScene } from './engine'
-import type { SceneProps } from './objects'
+import type { SceneProps } from './index'
 
 /**
  * A 3D object on its own stage. three.js loads only when one of these is on screen. If the
@@ -21,10 +21,10 @@ export function Scene<K extends keyof SceneProps>({ name, props, label, classNam
 
   useEffect(() => {
     const stop = new AbortController()
-    void Promise.all([import('./engine'), import('./objects')])
-      .then(([engine, { SCENES }]) => {
+    void import('./index')
+      .then(({ mountScene, SCENES }) => {
         if (stop.signal.aborted || !ref.current) return
-        scene.current = engine.mountScene(ref.current, SCENES[name] as never, latest.current) as MountedScene<SceneProps[K]>
+        scene.current = mountScene(ref.current, SCENES[name] as never, latest.current) as MountedScene<SceneProps[K]>
       })
       .catch(() => !stop.signal.aborted && setFailed(true))
     return () => {

@@ -1,9 +1,8 @@
 import * as THREE from 'three'
 import type { FoodKind } from '@/lib/foods'
-import { platesFor } from '@/lib/gear'
-import { drawn, ease, empty, floor, lathe, mat, mesh, type SceneDef } from './engine'
+import { drawn, floor, lathe, mat, mesh, type SceneDef } from './engine'
 
-/** The three real things the app shows in 3D: an hourglass, a thali, and a bar or dumbbell. */
+/** The three real things the app shows in 3D: an hourglass, a thali, and the plates of a bar. */
 
 const TAU = Math.PI * 2
 const rnd = (a: number, b: number) => a + Math.random() * (b - a)
@@ -373,13 +372,6 @@ export const thali: SceneDef<ThaliProps> = {
 
 /* ---------- Bar and dumbbell: the weight for this set ---------- */
 
-export interface LiftProps {
-  gear: 'barbell' | 'dumbbell'
-  kg: number
-  /** Goes up by one each time a set is ticked: the bar is lifted once. */
-  reps: number
-}
-
 const PLATE_LOOK: Record<number, [string, number, number]> = {
   25: ['#d8362f', 1, 0.2],
   20: ['#2563c9', 1, 0.17],
@@ -411,141 +403,24 @@ const face = (text: string, color: string, ink: string) =>
     c.fill()
   })
 
-export const lift: SceneDef<LiftProps> = {
-  camera: [6.6, 2.1, 6.4],
-  look: [0.55, -0.05, 0],
-  fit: 1.1,
-  build(rig, scene) {
-    const steel = mat('#c9cfcc', 0.22, 1)
-    floor(scene, -1.02, 0.45)
-    const bar = new THREE.Group()
-    const bell = new THREE.Group()
-    rig.add(bar, bell)
-    const rod = (r: number, l: number, x: number, m: THREE.Material = steel) => {
-      const c = mesh(new THREE.CylinderGeometry(r, r, l, 32), m, x)
-      c.rotation.z = Math.PI / 2
-      return c
+/** Builds painted plates; each weight's face is drawn once. */
+export function plateMaker() {
+  const faces = new Map<number, THREE.Texture>()
+  return (kg: number) => {
+    const [color, r, w] = PLATE_LOOK[kg]
+    if (!faces.has(kg)) faces.set(kg, face(String(kg), color, kg === 5 || kg === 1.25 ? '#12291d' : '#ffffff'))
+    const g = new THREE.Group()
+    const ring = mesh(lathe([[0.12, -w / 2], [r * 0.94, -w / 2], [r, -w / 2 + 0.03], [r, w / 2 - 0.03], [r * 0.94, w / 2], [0.12, w / 2]], 72), mat(color, 0.5))
+    ring.rotation.z = Math.PI / 2
+    g.add(ring)
+    for (const s of [1, -1]) {
+      const f = mesh(new THREE.CircleGeometry(r * 0.94, 64), new THREE.MeshStandardMaterial({ map: faces.get(kg), roughness: 0.5 }), s * (w / 2 + 0.004))
+      f.rotation.y = (s * Math.PI) / 2
+      f.castShadow = false
+      g.add(f)
     }
-    bar.add(rod(0.07, 5.4, 0))
-    for (const s of [1, -1]) bar.add(rod(0.12, 1.75, s * 2.35), rod(0.19, 0.1, s * 1.45))
-
-    const faces = new Map<number, THREE.Texture>()
-    const plate = (kg: number) => {
-      const [color, r, w] = PLATE_LOOK[kg]
-      if (!faces.has(kg)) faces.set(kg, face(String(kg), color, kg === 5 || kg === 1.25 ? '#12291d' : '#ffffff'))
-      const g = new THREE.Group()
-      const ring = mesh(lathe([[0.12, -w / 2], [r * 0.94, -w / 2], [r, -w / 2 + 0.03], [r, w / 2 - 0.03], [r * 0.94, w / 2], [0.12, w / 2]], 72), mat(color, 0.5))
-      ring.rotation.z = Math.PI / 2
-      g.add(ring)
-      for (const s of [1, -1]) {
-        const f = mesh(new THREE.CircleGeometry(r * 0.94, 64), new THREE.MeshStandardMaterial({ map: faces.get(kg), roughness: 0.5 }), s * (w / 2 + 0.004))
-        f.rotation.y = (s * Math.PI) / 2
-        f.castShadow = false
-        g.add(f)
-      }
-      return g
-    }
-
-    interface On { kg: number; a: THREE.Group; b: THREE.Group; x: number; p: number }
-    let on: On[] = []
-    let off: On[] = []
-    const load = (kg: number, still: boolean) => {
-      const want = platesFor(kg).side
-      let same = 0
-      while (same < on.length && same < want.length && on[same].kg === want[same]) same++
-      off.push(...on.slice(same))
-      on = on.slice(0, same)
-      let x = 1.5
-      want.forEach((k, n) => {
-        const w = PLATE_LOOK[k][2]
-        if (n >= same) {
-          const a = plate(k)
-          const b = plate(k)
-          bar.add(a, b)
-          on.push({ kg: k, a, b, x: x + w / 2, p: still ? x + w / 2 : 4.6 + (n - same) * 0.35 })
-        }
-        x += w + 0.012
-      })
-    }
-
-    /** One hex dumbbell; the heads grow with the weight and carry the number. */
-    const forge = (kg: number) => {
-      empty(bell)
-      const size = 0.42 + Math.min(1, kg / 45) * 0.42
-      const rubber = mat('#1d2320', 0.7)
-      const grip = 0.85
-      bell.add(rod(0.13, grip * 2 + 0.2, 0, mat('#c9cfcc', 0.22, 1)))
-      const end = drawn(256, 256, (c) => {
-        c.fillStyle = '#1d2320'
-        c.fillRect(0, 0, 256, 256)
-        c.fillStyle = '#c8f26a'
-        c.textAlign = 'center'
-        c.font = '700 92px "Geist Variable", sans-serif'
-        c.fillText(String(kg), 128, 146)
-        c.fillStyle = '#e8efe9'
-        c.font = '600 28px "Geist Variable", sans-serif'
-        c.fillText('kg', 128, 184)
-      })
-      for (const s of [1, -1]) {
-        const long = size * 1.25
-        const head = mesh(new THREE.CylinderGeometry(size, size, long, 6), rubber, s * (grip + long / 2))
-        head.rotation.z = Math.PI / 2
-        const label = mesh(new THREE.CircleGeometry(size * 0.84, 6), new THREE.MeshStandardMaterial({ map: end, roughness: 0.6 }), s * (grip + long + 0.004))
-        label.rotation.y = (s * Math.PI) / 2
-        label.castShadow = false
-        bell.add(head, label)
-      }
-      bell.userData.rest = -1.02 + size * 0.87
-    }
-
-    let key = ''
-    let reps: number | null = null
-    let up = 0
-    return ({ props, dt, still, wake }) => {
-      const next = `${props.gear}:${props.kg}`
-      if (next !== key) {
-        key = next
-        bar.visible = props.gear === 'barbell'
-        bell.visible = !bar.visible
-        if (bar.visible) load(props.kg, still)
-        else forge(props.kg)
-      }
-      let moving = false
-      for (const o of on) {
-        o.p = ease(o.p, o.x, dt, still, 7)
-        o.a.position.x = o.p
-        o.b.position.x = -o.p
-        moving = moving || o.p !== o.x
-      }
-      off = off.filter((o) => {
-        o.p += dt * 9
-        o.a.position.x = o.p
-        o.b.position.x = -o.p
-        const k = Math.max(0.01, 1 - (o.p - o.x) / 3)
-        o.a.scale.setScalar(k)
-        o.b.scale.setScalar(k)
-        if (!still && o.p < o.x + 3) return true
-        for (const g of [o.a, o.b]) {
-          g.removeFromParent()
-          g.traverse((c) => (c as THREE.Mesh).geometry?.dispose())
-        }
-        return false
-      })
-      if (reps !== null && props.reps > reps && !still) up = 1
-      reps = props.reps
-      up = Math.max(0, up - dt / 1.1)
-      const raise = Math.sin(up * Math.PI) * 0.8
-      bar.position.y = raise
-      bell.position.y = ((bell.userData.rest as number | undefined) ?? 0) + raise
-      bell.rotation.y = 0.35
-      if (moving || off.length > 0 || up > 0) wake()
-    }
-  },
+    return g
+  }
 }
 
-export const SCENES = { hourglass, thali, lift }
-export interface SceneProps {
-  hourglass: HourglassProps
-  thali: ThaliProps
-  lift: LiftProps
-}
+export const PLATE_WIDTH = (kg: number) => PLATE_LOOK[kg][2]
