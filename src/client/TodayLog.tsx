@@ -215,7 +215,7 @@ export function TodayLog() {
                           inputMode="decimal"
                           aria-label={`${ex.name} ${t('log.set', { n: String(i + 1) })} ${t('log.kg')}`}
                           placeholder={t('log.kg')}
-                          className="h-9 rounded-lg border border-border bg-transparent px-2 text-sm"
+                          className="h-9 w-full min-w-0 rounded-lg border border-border bg-transparent px-2 text-sm"
                           value={sets[i]?.w ?? ''}
                           onChange={(e) => setSet(i, { w: e.target.value })}
                         />
@@ -223,7 +223,7 @@ export function TodayLog() {
                           inputMode="numeric"
                           aria-label={`${ex.name} ${t('log.set', { n: String(i + 1) })} ${t('log.reps')}`}
                           placeholder={t('log.reps')}
-                          className="h-9 rounded-lg border border-border bg-transparent px-2 text-sm"
+                          className="h-9 w-full min-w-0 rounded-lg border border-border bg-transparent px-2 text-sm"
                           value={sets[i]?.r ?? ''}
                           onChange={(e) => setSet(i, { r: e.target.value })}
                         />
@@ -288,10 +288,10 @@ export function TodayLog() {
                     </button>
                   </div>
                   {other && (
-                    <div className="mt-2 grid grid-cols-[1fr_5rem_5rem] gap-2">
-                      <input className="h-9 rounded-lg border border-border bg-transparent px-2 text-sm" placeholder={t('log.whatElse')} value={entry.other ?? ''} onChange={(e) => setEntry({ other: e.target.value })} />
-                      <input inputMode="numeric" className="h-9 rounded-lg border border-border bg-transparent px-2 text-sm" placeholder="kcal" value={entry.kcal ?? ''} onChange={(e) => setEntry({ kcal: e.target.value })} />
-                      <input inputMode="numeric" className="h-9 rounded-lg border border-border bg-transparent px-2 text-sm" placeholder="g prot" value={entry.protein ?? ''} onChange={(e) => setEntry({ protein: e.target.value })} />
+                    <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-[1fr_5rem_5rem]">
+                      <input className="col-span-2 h-9 w-full min-w-0 rounded-lg border border-border bg-transparent px-2 text-sm md:col-span-1" placeholder={t('log.whatElse')} value={entry.other ?? ''} onChange={(e) => setEntry({ other: e.target.value })} />
+                      <input inputMode="numeric" className="h-9 w-full min-w-0 rounded-lg border border-border bg-transparent px-2 text-sm" placeholder="kcal" value={entry.kcal ?? ''} onChange={(e) => setEntry({ kcal: e.target.value })} />
+                      <input inputMode="numeric" className="h-9 w-full min-w-0 rounded-lg border border-border bg-transparent px-2 text-sm" placeholder="g prot" value={entry.protein ?? ''} onChange={(e) => setEntry({ protein: e.target.value })} />
                     </div>
                   )}
                 </div>

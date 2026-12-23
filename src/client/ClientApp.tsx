@@ -136,13 +136,15 @@ function CoverLine({ name, plan }: { name: string | undefined; plan: TrainingPla
   const [today] = useState(() => isoDay(new Date()))
   const session = sessionFor(plan, today)
   const title = session ? t('today.sessionDay', { name: session.name.trim() || t('today.title') }) : t('today.restDay')
+  // Hindi letters have marks above and below the line, so the tight English spacing makes them collide.
+  const hindi = /[\u0900-\u097F]/.test(`${title}${name ?? ''}`)
   return (
     <header className="mb-5">
       <p className="eyebrow flex items-center gap-2">
         <span aria-hidden className="size-1.5 rounded-full bg-primary shadow-[0_0_10px_var(--volt)]" />
         {parseDay(today).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}
       </p>
-      <h1 className="mt-3 font-display text-[48px] leading-[0.92] font-semibold tracking-[-0.045em]">
+      <h1 className={cn('mt-3 font-display text-[48px] leading-[0.92] font-semibold tracking-[-0.045em]', hindi && 'max-md:leading-[1.4]')}>
         {title},
         {name && <span className="serif-accent block text-[54px]">{name}.</span>}
       </h1>
