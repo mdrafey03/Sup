@@ -8,17 +8,22 @@ import { saveNow } from './store/hub'
 
 keepAppUpdated(saveNow)
 
-// The KAIRIX launch screen (in index.html) shows on every start for about 0.8 s, never longer.
+// The KAIRIX opening (in index.html): about 2 s the first time each day, about 0.6 s after that. A tap skips it.
 ;(function dismissLaunchScreen() {
   const el = document.getElementById('boot-splash')
   if (!el) return
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const fadeAt = Math.max(0, 620 - performance.now())
-  window.setTimeout(() => {
+  const length = el.classList.contains('kx-full') && !reduced ? 2050 : 620
+  const left = Number(el.dataset.start ?? 0) + length - performance.now()
+  let timer = 0
+  const leave = () => {
+    window.clearTimeout(timer)
     if (reduced) return el.remove()
     el.classList.add('kx-out')
     window.setTimeout(() => el.remove(), 200)
-  }, fadeAt)
+  }
+  timer = window.setTimeout(leave, el.dataset.skip ? 0 : Math.max(0, left))
+  el.addEventListener('click', leave, { once: true })
 })()
 
 createRoot(document.getElementById('root')!).render(
