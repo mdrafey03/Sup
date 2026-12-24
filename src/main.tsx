@@ -8,12 +8,12 @@ import { saveNow } from './store/hub'
 
 keepAppUpdated(saveNow)
 
-// The KAIRIX opening (in index.html): about 2 s the first time each day, about 0.6 s after that. A tap skips it.
+// The KAIRIX opening (in index.html): about 3.7 s the first time each day, about 0.6 s after that. A tap skips it.
 ;(function dismissLaunchScreen() {
   const el = document.getElementById('boot-splash')
   if (!el) return
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const length = el.classList.contains('kx-full') && !reduced ? 2050 : 620
+  const length = el.classList.contains('kx-full') && !reduced ? 3750 : 620
   const left = Number(el.dataset.start ?? 0) + length - performance.now()
   let timer = 0
   const leave = () => {
